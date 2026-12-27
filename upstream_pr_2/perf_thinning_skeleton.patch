@@ -1,8 +1,29 @@
+diff --git a/vc_reader/benchmarks/bench_reference_libraries.py b/vc_reader/benchmarks/bench_reference_libraries.py
+index 4bc30d77ee..ad1227abe7 100644
+--- a/vc_reader/benchmarks/bench_reference_libraries.py
++++ b/vc_reader/benchmarks/bench_reference_libraries.py
+@@ -284,12 +284,14 @@ def scipy_structure_tensor(x, sigma=1, rho=1.5):
+                ('scipy label per slice', lambda: per_slice(lambda s: ndi.label(s, structure=np.ones((3, 3)))[0], mask3))],
+          note='vc called per slice from Python (no batched 2D labelling entry); cv2 numbers components in a different order')
+     sk_out = None if args.skip_cuda else cuda.empty(mask3_u8.shape, np.uint8)
+-    case('Skeletonize Zhang–Suen', D2, lambda: thinning.skeletonize(mask3_u8, preserve_border=False),
++    case('Skeletonize Zhang–Suen', D2,
++         lambda: per_slice(lambda s: thinning.skeletonize(s, preserve_border=False), mask3_u8),
+          lambda d: (thinning.skeletonize_into(d, sk_out, backend='cuda', preserve_border=False), sk_out)[1], [mask3_u8],
+          [('skimage thin per slice', lambda: per_slice(lambda s: morphology.thin(s).astype(np.uint8) * 255, mask3)),
+           ('skimage skeletonize per slice', lambda: per_slice(lambda s: morphology.skeletonize(s).astype(np.uint8) * 255, mask3))],
+          vc_upload=lambda: (lambda d, o: (thinning.skeletonize_into(d, o, backend='cuda', preserve_border=False), o.numpy())[1])(
+-             cuda.asarray(mask3_u8), cuda.empty(mask3_u8.shape, np.uint8)))
++             cuda.asarray(mask3_u8), cuda.empty(mask3_u8.shape, np.uint8)),
++         note='vc CPU called per slice to keep execution single-threaded')
+     case('Manhattan distance (uint8)', D2,
+          lambda: np.stack([thinning.manhattan_distance(s) for s in mask3_u8]),
+          refs=[('cv2 distanceTransform L1', lambda: per_slice(lambda s: np.minimum(cv2.distanceTransform(s, cv2.DIST_L1, 3), 255), mask3_u8))],
 diff --git a/vc_reader/src/cpp/thinning/skeleton.cpp b/vc_reader/src/cpp/thinning/skeleton.cpp
-index bb236c0..68f4433 100644
+index bb236c0e3d..f8ebb1b35a 100644
 --- a/vc_reader/src/cpp/thinning/skeleton.cpp
 +++ b/vc_reader/src/cpp/thinning/skeleton.cpp
-@@ -1,47 +1,482 @@
+@@ -1,47 +1,481 @@
  #include "common.hpp"
 -#include "rules.hpp"
 +#include "../thread_pool.hpp"
@@ -374,9 +395,9 @@ index bb236c0..68f4433 100644
 +    } else {
 +        active_y_lo = y_end;
 +        active_y_hi = y_begin;
-+    }
+     }
 +    return any_changed;
-+}
+ }
 +
 +template <Algorithm Alg>
 +void thin_bits(std::uint64_t* bits, std::size_t rows, std::size_t cols,
@@ -475,8 +496,8 @@ index bb236c0..68f4433 100644
 +        for (std::size_t y = 0; y < rows; ++y) {
 +            unpack_row(sc.bits.data() + (y + 1) * stride_w + 1, cols, dst + y * cols);
 +        }
-     }
- }
++    }
++}
 +
 +ThreadPool& pool() {
 +    static StaticPool workers(std::max(1u, std::thread::hardware_concurrency()) - 1);
@@ -491,18 +512,17 @@ index bb236c0..68f4433 100644
 +    detail::validateAlgorithm(algorithm);
 +    if (n && !output) throw std::invalid_argument("null skeleton output");
 +    if (!n) return;
++    const std::less<const void*> less;
++    if (input != output && less(input, output + n) && less(output, input + n)) {
++        std::memmove(output, input, n);
++        input = output;
++    }
 +    if (preserveBorder && (rows <= 2 || cols <= 2)) {
 +        for (std::size_t i = 0; i < n; ++i) output[i] = input[i] ? 255 : 0;
 +        return;
 +    }
 +
-+    // Parallelize across independent YX slices only when buffers are either identical
-+    // (in-place per-slice aliasing) or completely disjoint, avoiding thread-pool startup
-+    // on single-slice or small volumes.
-+    const bool safe_parallel_buffers = (input == output) ||
-+        std::less_equal<const void*>{}(output + n, input) ||
-+        std::less_equal<const void*>{}(input + n, output);
-+    if (safe_parallel_buffers && slices >= 2 && n >= 262144) {
++    if (slices >= 2 && n >= 262144) {
 +        const std::size_t threads = pool().size() + 1;
 +        if (threads > 1) {
 +            const std::size_t chunks = std::min(threads, slices);
@@ -517,3 +537,17 @@ index bb236c0..68f4433 100644
 +    skeleton_range(input, output, rows, cols, 0, slices, algorithm, preserveBorder);
  }
 +} // namespace vcr::thinning
+diff --git a/vc_reader/tests/cpp/test_native_thinning.cpp b/vc_reader/tests/cpp/test_native_thinning.cpp
+index 6ca21d423e..e5dc89a1ba 100644
+--- a/vc_reader/tests/cpp/test_native_thinning.cpp
++++ b/vc_reader/tests/cpp/test_native_thinning.cpp
+@@ -94,6 +94,9 @@ void verify(bool gpu) {
+             for(std::size_t i=0;i<out.size();++i){CHECK(!out[i] || input[i]);if(border && (!(i%w)||i%w==w-1||((i/w)%h)==0||((i/w)%h)==h-1))CHECK(out[i]==input[i]);}
+             for(std::size_t z=0;z<2;++z)skeleton(input.data()+z*n,again.data()+z*n,h,w,1,method,border);
+             CHECK(out==again);
++            auto shifted=input;shifted.push_back(0);
++            skeleton(shifted.data(),shifted.data()+1,h,w,2,method,border);
++            CHECK(std::equal(out.begin(),out.end(),shifted.begin()+1));
+ #ifdef VC_READER_CUDA
+             if(gpu){cuda::skeleton(input.data(),gpuOut.data(),h,w,2,method,border);CHECK(out==gpuOut);}
+ #endif
