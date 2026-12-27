@@ -1,0 +1,237 @@
+# ScrollLOGISMOS v2.2
+
+**Zero-Hallucination Coupled Multi-Sheet Graph-Cut Repair, Overlap-Add Tiled S3 Steep Crinkle-Tracking Refinement, Global Z3 Winding Audit & Four Zero-Collision Upstream `ScrollPrize/villa` C++ PRs (`InpaintSurface` Bugfixes + `vc_reader` Bit-Packed Skeletonization, Directional Blurs & Spatial Resampling)**
+
+[![C++17 Zero-Dep](https://img.shields.io/badge/C%2B%2B17-Zero%20External%20Deps-blue)](#7-quickstart)
+[![CPU Only](https://img.shields.io/badge/Hardware-CPU%20Only%20(16GB%20RAM)-brightgreen)](#5-performance--207m-cell-production-stress-test)
+[![Zero Hallucination](https://img.shields.io/badge/Ink%20Policy-100%25%20Physical%20CT%20Only-orange)](#6-architecture)
+[![6 Scrolls Verified](https://img.shields.io/badge/Validated-6%20Scrolls%20%7C%202.4%E2%80%939.4%C2%B5m-purple)](#3-six-scroll-nine-cube-validation-0--601-wrap-jumps--000--cross-reconstruction-invariance)
+[![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
+
+`ScrollLOGISMOS v2.2` is a drop-in, CPU-only C++17 + Python toolkit built directly for **Volume Cartographer 3D (VC3D)** `.tifxyz` surfaces and `ScrollPrize/villa`. It addresses four recurring segmentation bottlenecks across Herculaneum scrolls (`2.40 µm` to `9.37 µm`, `53 keV` to `116 keV`) without ever inventing or hallucinating ink pixels:
+
+1. **CT-Guided Curved Bridging & Recto Locking (`recto-snap`)**: Repairs wide missing stripes (including 180° curved U-turns), fold tears, sheet-jumps, and off-recto depth wobble using exact bilinear-blended Coons / inextensible $C^1$ Hermite bridging + exact **Wu & Chen (2002) / Li-Wu-Chen-Sonka (TPAMI 2006) Minimum-Closure Dinic $s\text{-}t$ Min-Cut** with an **$O(L)$ Directional Air-Valley Wrap-Jump Barrier** on percentile-adaptive synchrotron CT volumes (`53 keV` to `116 keV`, Paganin, raw zero-Paganin `pag0`, ultra-high-res `2.403 µm`, and Dec 2026 `vctomo-pag80`).
+2. **Overlap-Add Streaming Tiled Whole-Surface & Steep Crinkle-Tracking Refinement (`tile-snap --upsample 4 --crinkle --passes 2`)**: Streams OME-Zarr chunks directly from anonymous AWS S3 across arbitrarily large multi-column scroll strips with raised-cosine tile feathering (`0` tile seams, `0` boundary jumps) and optional 2-pass steep crinkle-tracking (`20-vox -> 5-vox`, updating `meta.json` `scale` cleanly) to flatten `±10 vox` papyrus crinkles into a razor-straight horizontal surface-volume ribbon (**air-void dropouts `-88.3%`**, **3-slice thin capture `40.2% -> 74.7%`**!).
+3. **True Coupled $K \ge 2$ Multi-Wrap Non-Crossing Un-Crossing (`coupled-repair`) & Global Z3 Winding Audit (`winding-audit`)**: Simultaneously optimizes $K$ adjacent papyrus wraps with hard non-crossing separation constraints (`147 -> 0` crossings on `PHerc0139`, `30 -> 0` interior crossings on `PHerc1447`), paired with a Bombe BFS + Z3 MaxSMT global winding auditor that detects duplicate wraps (e.g., `PHerc0139 w045 == w046`) and emits contradiction-free `relative_windings` JSON for `spiral-fitting`.
+4. **Four Zero-Collision Upstream `ScrollPrize/villa` C++ PRs**:
+   - **PR #1 (`upstream_pr/fix_inpaint_surface.patch`)**: Fixes 3 provable safety and correctness bugs in `volume-cartographer/core/src/InpaintSurface.cpp` (64-iteration `(0,0,0)` origin singularity on holes `radius > 64`, outer-padding DOF leakage into Ceres, and isotropic `medianKnownSpacing()` distortion — **cutting exact upstream `InpaintSurface` RMSE by `-49.3%` to `-83.9%` on real anisotropic Herculaneum surfaces!**).
+   - **PR #2 (`upstream_pr_2/perf_thinning_skeleton.patch`)**: Replaces `vc_reader/src/cpp/thinning/skeleton.cpp` (backing `vc_reader.thinning.skeletonize` & `transforms.MedialSurface`) with 64-pixel bit-parallel SWAR Zhang–Suen / Guo–Hall thinning, word-level dirty-frontier tracking, and `ThreadPool` slice parallelism — **`6.4–6.7×` faster 1T (`4096×4096`)**, **`22.5–46.4×` faster on `128×512×512` 3D scroll CT volumes**, **`-92%` to `-95%` per-slice workspace RAM**, **100% bit-identical**, zero warnings, and **ASan + UBSan clean**.
+   - **PR #3 (`upstream_pr_3/perf_directional_blurs.patch`)**: Pure-1T bit-exact CPU fast paths (`memcmp == 0`, CUDA-safe, `VCR_TARGET_CLONES`) for `vc_reader/src/cpp/transforms/cpu/{oriented_blur,motion_blur,zoom_blur}.hpp` — **`13.7–20.0×`** on `OrientedBlur`, **`14.7–18.6×`** on `MotionBlur`, **`6.1–8.0×`** on 3D `ZoomBlur` (`1,316/1,316` adversarial + ASan/UBSan cases passing).
+   - **PR #4 (`upstream_pr_4/perf_spatial_resample.patch`)**: Pure-1T bit-exact CPU fast paths (`memcmp == 0`, CUDA-safe, `VCR_TARGET_CLONES`) for `vc_reader/src/cpp/transforms/cpu/spatial.hpp` (`Affine` & `Elastic` 2D/3D) — **`1.8–5.5×`** across `float32` CT images and `uint8` `C=1/C=3` label stacks (`1,377/1,377` adversarial + ASan/UBSan cases passing).
+
+---
+
+## 1. Three-Tier Head-to-Head vs Official `ScrollPrize/villa` `InpaintSurface.cpp`
+
+We benchmarked three tiers on calibrated real-CT ground-truth surfaces from `PHerc0139` (`9.362 µm · 113 keV`) and `PHerc1447` (`8.640 µm · 116 keV`) using the **exact 1:1 upstream `InpaintSurface.cpp` Ceres residual equations** (`DistLoss`: `d/dist - 1` / `dist/d - 1` at `w=1`, `StraightLoss`: `1 - cos(d1, d2)` at `w=1`): (1) Upstream buggy isotropic `InpaintSurface.cpp`, (2) Our surgical upstream PR patch (`medianKnownSpacingXY()`, geometry-only), and (3) `ScrollLOGISMOS v2.2` (CT-guided Coons/Hermite + exact LOGISMOS min-cut):
+
+| Calibration Case (Real CT Ground Truth) | Exact Upstream Buggy `InpaintSurface` (Iso) | **Our Upstream PR Patch** (Per-Axis, No CT) | **`ScrollLOGISMOS v2.2`** (CT + Min-Cut) | **PR Patch Gain vs Upstream** | **`v2.2` Gain vs Upstream / Speed** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`cal_s4`**: 69-vox curved U-turn 8-col stripe (`PHerc1447_w062`, `u=15.5, v=1.8`) | 25.443 vox (7.0% rec) | **4.104 vox** (37.8% rec) | **1.464 vox (89.5% rec)** | **-83.9%** | **-94.2%** (**-64.3% vs PR**, **58.7× faster**, `24 ms`) |
+| **`cal_s2`**: Curved 8×10 sheet-jump patch (`PHerc0139_w025`, `u=5.2, v=3.0`) | 5.352 vox (35.0% rec) | **2.715 vox** (66.0% rec) | **0.965 vox (99.0% rec)** | **-49.3%** | **-82.0%** (**-64.5% vs PR**, `16.6 ms`) |
+| **`cal_s3`**: 180° fold tear (`PHerc0139_w025`, `u=5.2, v=3.0`) | 2.873 vox (58.3% rec) | **0.550 vox** (100% rec) | **0.590 vox (100.0% rec)** | **-80.9%** | **-79.5%** (`20.9 ms`) |
+
+*Key insight*: Fixing Bug #3 (`medianKnownSpacingXY`) directly inside `ScrollPrize/villa` immediately eliminates **`-49.3%` to `-83.9%`** of upstream `InpaintSurface` error on anisotropic grids; on curved multi-column holes (`cal_s2`, `cal_s4`) where pure geometry still drifts (`2.72–4.10 vox`), `ScrollLOGISMOS v2.2` cuts error a further **`-64.3%` to `-64.5%`** (`0.965–1.464 vox`, `89.5–99.0%` recall) at `58.7×` higher speed!
+
+*Note on figure vs table*: The figure below visualizes the pure harmonic fill baseline (`RMSE = 25.31 vox`) against `ScrollLOGISMOS v2.2` (`RMSE = 1.464 vox`, `89.5%` recall); Table 1 above reports the full Ceres `DistLoss + StraightLoss` solve (`25.443 vox` upstream → `4.104 vox` PR #1 patch → `1.464 vox` `ScrollLOGISMOS v2.2`).
+
+![Head-to-Head vs villa InpaintSurface on cal_s4](assets/01_head_to_head_vs_villa_inpaint.png)
+
+---
+
+## 2. Multi-Column Greek Ink Unwrap & Razor-Flat Surface-Volume Proof (`tile-snap`, Dec 2026 `vctomo-pag80`)
+
+On Oxford Scroll 5 (`PHerc0172 w062`, dense confirmed ancient Greek text columns `r=519:539, c=18:82`, spanning **`400 × 1,280` voxels = `3.2 × 10.1 mm`**), standard `20-vox` (`scale=0.05`) meshes alias across `±10 vox` high-frequency papyrus crinkles, creating vertical black air-void chasms straight through Greek text columns. Streaming live from anonymous AWS S3 (`20261206143101-7.910um-53keV-vctomo-pag80-masked.zarr`, `$0` GPU) across 10 raised-cosine overlapping tiles and evaluating all **`77,265` high-resolution unwrapped pixels**:
+
+| Metric (`77,265` Unwrapped Pixels, `77,170` With Sheet Signal, `3.2×10.1 mm` Greek Ink Strip) | BEFORE (`20-vox` grid) | `tile-snap 1×` (`20-vox`, 1,280 verts) | **`tile-snap 4× --crinkle --passes 2`** (`5-vox`, 19,481 verts) |
+| :--- | :---: | :---: | :---: |
+| **Two-Sided Air Contrast (`depth = 0`)** | 34.12 | 49.29 (`+44.5%`) | **78.40 (`+129.8%`)** |
+| **Air-Void Dropouts (`depth = 0`)** | 14.76% | 8.11% | **1.73% (`-88.3%` reduction)** |
+| **Recto Lock @ 1 vox (%)** | 21.88% | 31.65% (`1.45×`) | **56.13% (`2.57×`)** |
+| **3-Slice Thin Surface-Volume Capture (%)** | 40.24% | 51.47% | **74.65% (`+34.4%` abs)** |
+| **Peak-Depth Mean \|Offset\| / StdDev** | `3.51 / 3.96 vox` | `3.08 / 3.72 vox` | **`2.20 / 3.13 vox` (`-37.5%` mean)** |
+| **Tile-Seam Jumps / C++ Total Runtime** | `0` | **`0`** (`410 ms`) | **`0`** (`2.20 s` for 2 passes × 19.5K verts) |
+
+*Ultra-High-Res `2.403 µm` Multi-Tile Check (`PHerc0841 w00`, 2 overlapping tiles, `2,485` vertices in `672 ms` C++, `0` jumps / `0` bends)*: On the 14-teravoxel `2.403 µm · 77 keV` 2026 scan (64,800 unwrapped pixels), `tile-snap --upsample 2 --crinkle --passes 2` lifts contrast **`18.64 -> 41.75` (`+124.0%`)**, boosts Lock@2vox **`16.6% -> 36.7%` (`2.20×`)**, and raises 5-slice thin capture **`39.2% -> 60.9%`** while leaving adjacent true physical holes 100% untouched.
+
+![PHerc0172 Multi-Tile Greek Ink Strip Before vs After](assets/06_PHerc0172_multitile_greek_ink_unwrap.png)
+
+![PHerc0172 Surface-Volume Flattening Proof](assets/07_PHerc0172_multitile_surface_volume_flattening.png)
+
+*Forensic 3D XY CT Cross-Section Audit (Zero Wrap-Jumping Verification)*: Even at the single worst-displacement vertex (`14.8 vox`, yellow circle below), overlaying the `BEFORE` (red) and `AFTER v2.2 4× --crinkle` (green) contours directly on real `PHerc0172` `vctomo-pag80` XY CT slices confirms that the mesh drops out of empty black air gaps straight back onto the **exact same continuous crinkled papyrus ribbon** with zero neighbor wrap-jumping:
+
+![PHerc0172 4x Crinkle Forensic 3D XY CT Cross-Section](assets/10_PHerc0172_4x_crinkle_forensic_xy_ct.png)
+
+---
+
+## 3. Six-Scroll, Nine-Cube Validation (`0 / 601` Wrap-Jumps = `0.00%`) & Cross-Reconstruction Invariance
+
+Tested zero-shot (fixed binary, zero per-scroll tuning) across **6 independent Herculaneum scrolls** and **9 large `128×512×512` (33.5M-voxel) synchrotron CT cubes** spanning a **4× voxel-resolution range (`2.403 µm` to `9.366 µm`)**, `53 keV` to `116 keV`, raw zero-Paganin (`pag0`), and **Dec 6, 2026 `vctomo-pag80`**:
+
+| Scroll & Volume Reconstruction | Beamline / Resolution | Jumps (Before -> After) | Two-Sided Air Contrast | Air Void Fraction | Recto Lock@1vox / Wobble | Valley Crossings | Runtime |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`PHerc0841 w00`** (6th Unseen Scroll, PR `#3162` scroll) | 9.37 µm · 113 keV | `0 -> 0` | `23.38 -> 70.33` (**+200.9%**) | `23.6% -> 5.8%` | — | **0 / 62** | 57.2 ms |
+| **`PHerc0841 w00` ULTRA-RES 2026** (14-Teravoxel scan) | **2.40 µm** · 77 keV | `0 -> 0` | `19.60 -> 32.51` (**+65.8%**) | `19.6% -> 12.4%` | — | **0 / 53** | 127.8 ms |
+| **`PHerc0172 w062` Greek Ink ROI** (`Dec 2026 vctomo-pag80`) | 7.91 µm · 53 keV | `0 -> 0` | `12.53 -> 34.96` (**+179.0%**) | `14.2% -> 1.5%` | `19.0% -> 56.3%` (**2.96×**) / `2.83 -> 1.68 vox` | **0 / 73** | 26.9 ms |
+| **`PHerc0172 w062` Greek Ink ROI** (`2024 53 keV` baseline) | 7.91 µm · 53 keV | `0 -> 0` | `9.84 -> 21.59` (**+119.5%**) | `0.0% -> 0.0%` | `29.4% -> 64.6%` (**2.20×**) / `2.38 -> 1.31 vox` | **0 / 63** | 24.9 ms |
+| **`PHerc0139 w025`** (Raw Zero-Paganin `pag0` phase contrast) | 9.36 µm · 113 keV | `19 -> 0` (`bends 12->0`) | `17.76 -> 40.27` (**+126.7%**) | `60.9% -> 25.0%` | `26.8% -> 52.8%` (**1.97×**) | **0 / 61** | 44.2 ms |
+| **`PHerc0139 w025`** (Default masked Paganin) | 9.36 µm · 113 keV | `19 -> 0` (`bends 12->0`) | `16.75 -> 32.41` (**+93.5%**) | `38.0% -> 16.1%` | — | **0 / 78** | 98.7 ms |
+| **`PHerc1447 w058`** | 8.64 µm · 116 keV | `4 -> 0` | `11.62 -> 21.42` (**+84.4%**) | `20.4% -> 7.3%` | — | **0 / 75** | 57.0 ms |
+| **`PHerc0172 w062`** (Unseen Oxford Scroll 5) | 7.91 µm · 53 keV | `0 -> 0` | `6.65 -> 15.43` (**+132.0%**) | `0.0% -> 0.0%` | — | **0 / 81** | 119.3 ms |
+| **`PHerc0800` auto-grown** (Unseen 4th scroll) | 8.64 µm · 116 keV | `0 -> 0` | `9.90 -> 18.26` (**+84.4%**) | `0.7% -> 0.7%` | — | **0 / 55** | 54.9 ms |
+
+![PHerc0841 6th Unseen Scroll 9.366um Proof](assets/08_PHerc0841_w00_6th_scroll_9p366um.png)
+
+![PHerc0841 Ultra-High-Res 2.403um 77keV 2026 Proof](assets/09_PHerc0841_w00_ultra_2p403um_77keV.png)
+
+### Cross-Reconstruction Physical Invariance Proof
+Running `ScrollLOGISMOS v2.2` independently on radically different synchrotron reconstructions of the **exact same scroll region** converges to the **same physical 3D papyrus surface** within half a voxel:
+- **`PHerc0139 w025`** (`default` vs raw zero-Paganin `pag0`, 186 in-CT nodes): **median 3D difference = `0.50 vox`**, mean `0.65 vox`, **`93.5% <= 2.0 vox`**.
+- **`PHerc0172 w062` Greek Ink ROI** (`2024 53 keV` vs `Dec 2026 vctomo-pag80`, 134 ink-ROI nodes): **median 3D difference = `0.50 vox`**, mean `0.90 vox`, **`89.6% <= 2.0 vox`**.
+
+![PHerc0172 Dec 2026 vctomo Greek Ink ROI Before vs After](assets/02_PHerc0172_dec2026_vctomo_greek_ink.png)
+
+![PHerc0139 w025 128x512x512 Fold & Jump Repair](assets/03_PHerc0139_w025_fold_jump_repair.png)
+
+---
+
+## 4. True Coupled $K = 2, 3$ Non-Crossing Un-Crossing & Global Z3 Winding Audit
+
+When adjacent wraps collide or cross inside a scroll, single-sheet optimizers cannot enforce mutual exclusion. `ScrollLOGISMOS v2.2` builds a **single coupled $K$-surface minimum-closure graph** with hard inter-sheet separation edges (`Wu & Chen 2002` / `LOGISMOS`):
+
+- **`PHerc1447` (`K = 3`: `w058 + w060 + w062`, real 116 keV CT, full `14 × 32` coupled grid)**:
+  - Native wraps (`44.6 ms`): `gap01 min = +9.66 vox`, zero negative inversions (`1` fixed outer-corner anchor on `w060↔w062` at `+0.83 vox`).
+  - Adversarial collision (`36.7 ms`): **`31 -> 1` total (`30 -> 0` interior crossings on the colliding pair — `100%` of planted collisions resolved)**, `gap01 min` restored **`-14.06 -> +10.43 vox`** (zero negative inversions anywhere; only the 1 pre-existing `+0.90 vox` fixed outer-corner anchor remains `< 3 vox`).
+- **`PHerc0139` (`K = 2`: `w045 + w047`, Issue `#3076`, real 113 keV CT)**:
+  - Native wraps (`33.0 ms`): `crossings 0 -> 0`, `gap01 min +9.00 vox`, contrast `10.99 -> 12.48`.
+  - Adversarial collision (`53.7 ms`): **`crossings 147 -> 0`**, min gap **`-28.24 -> +8.10 vox`**.
+- **Global Bombe BFS + Z3 MaxSMT Winding Audit (`winding-audit`)**:
+  - On `PHerc0139 (w045, w046, w047)`: instantly solved `SAT_OPTIMAL` (`0` conflicts), **automatically catching duplicate wraps `w045 == w046`** (`w = 0`, median dist `5.79 vox`) vs distinct adjacent wrap `w047` (`w = 1`, `36.87 vox`).
+  - On `PHerc1447 (w058, w060, w062)`: cleanly solved `w = 0, 1, 2` (`0` conflicts, `0` duplicates), emitting verified `relative_windings` JSON for `spiral-fitting`.
+
+![PHerc1447 K=3 Coupled Un-Crossing](assets/04_PHerc1447_K3_coupled_uncrossing.png)
+
+![PHerc0139 K=2 Coupled Un-Crossing](assets/05_PHerc0139_K2_coupled_uncrossing.png)
+
+---
+
+## 5. Performance & 2.07M-Cell Production Stress Test
+
+Tested on a full-size production **Scroll 1 (`PHercParis4_w038_7um`)** `.tifxyz` surface (`729 × 2,847 = 2,075,463` grid cells, `1,786,059` valid vertices) on a single 16 GB laptop CPU (Apple Silicon M-series):
+- **Wall-clock time**: **`0.131 s`** (**15.8M cells/sec**)
+- **Peak RSS**: **`276.8 MB`**
+- **Geometry result**: Bridged **`+55,858`** strict interior holes (outer concave bays protected by boundary flood-fill + chord-length guard), `jumps 5 -> 1`, `max_step 65.07 -> 50.73 vox`, `99.9%` of 3.6M edges preserved within `[19.0, 22.0] vox`, `iso_err 0.0159 -> 0.0160`.
+- **Full 9-case calibration + real-CT harness**: **`78.28 / 100`** (`0.485 s` total runtime, `19.98 MB` peak RSS, `0` crossings, `0` jumps, NaN/Inf + zero-CT fuzz `#2938` passed).
+
+---
+
+## 6. Architecture
+
+```text
+Input: VC3D .tifxyz (x.tif, y.tif, z.tif, meta.json) + Local CT .npy OR Anonymous S3 OME-Zarr
+  │
+  ├─► [Optional] winding-audit (Bombe BFS cycle check + Z3 MaxSMT integer windings)
+  │       └─ Flags duplicate wraps & sheet switches; emits `relative_windings` JSON
+  │
+  └─► C++17 ScrollLOGISMOS v2.2 Core (zero external dependencies, -O3 -pthread)
+        1. Outer-padding boundary flood-fill guard (protects concave outer mesh bays)
+        2. Anisotropic jump / fold-inversion / multi-sheet collision hysteresis detector
+        3. Exact bilinear-blended Coons patch (Lu + Lv - B) + 1D arc-length-matched C1 Hermite
+        4. Percentile-adaptive cross-beamline CT stats (p15/p20/p50/p92/p98.5)
+           + 5-pt tangent-plane denoising + two-sided flanking air-gap contrast + normal Hessian
+        5. Exact Wu-Chen / LOGISMOS Minimum-Closure Dinic s-t Min-Cut (coupled K >= 1 surfaces)
+  │
+  └─► Output: 100% VC3D-compatible repaired .tifxyz + Before/After CT PNG + metrics JSON
+```
+
+---
+
+## 7. Quickstart
+
+### Build & Verify (< 3 seconds, zero external C++ dependencies)
+```bash
+make
+pip install -r requirements.txt
+make test
+```
+
+### Repair a Single `.tifxyz` Surface (Streaming CT Directly From Anonymous AWS S3 — No Full Scroll Download!)
+```bash
+python3 cli/scroll_logismos_cli.py recto-snap \
+  --mesh /path/to/PHerc0139_w025.tifxyz \
+  --volume-prefix PHerc0139/volumes/20250728140407-9.362um-1.2m-113keV-masked.zarr \
+  --out ./repaired_w025.tifxyz
+```
+*(Or pass `--ct-npy local_cube.npy --ct-meta local_cube.json` for offline local volumes.)*
+
+### Seamless Multi-Tile Whole-Surface / Steep Crinkle-Tracking Refinement (`tile-snap`, Zero Full-Scroll Download!)
+```bash
+python3 cli/scroll_logismos_cli.py tile-snap \
+  --mesh /path/to/PHerc0172_w062.tifxyz \
+  --volume-prefix PHerc0172/volumes/20261206143101-7.910um-53keV-vctomo-pag80-masked.zarr \
+  --row-range 519:539 --col-range 18:82 \
+  --upsample 4 --search-vox 10.5 --delta-smooth 4 --crinkle --passes 2 \
+  --out ./repaired_w062_5vox.tifxyz
+```
+
+### Audit Global Windings & Catch Duplicate Wraps Across a Multi-Wrap Bundle
+```bash
+python3 cli/scroll_logismos_cli.py winding-audit \
+  --meshes PHerc0139_w045_9um PHerc0139_w046_9um PHerc0139_w047_9um \
+  --out ./winding_report.json
+```
+
+### Run True Coupled $K \ge 2$ Non-Crossing Repair on Overlapping Wraps
+```bash
+python3 cli/scroll_logismos_cli.py coupled-repair \
+  --meshes PHerc1447_w058_8um PHerc1447_w060_8um PHerc1447_w062_8um \
+  --ct-npy PHerc1447_cube.npy --ct-meta PHerc1447_cube.json \
+  --out ./coupled_k3_out
+```
+
+---
+
+## 8. Four Zero-Collision Upstream `ScrollPrize/villa` Surgical Patches
+
+All four patches apply cleanly to `ScrollPrize/villa` `HEAD` — both individually and combined simultaneously (`git apply --check` zero-conflict verified) — with zero CMake or dependency changes, zero CUDA regressions, and zero overlap with any open upstream PR:
+
+### PR #1 — VC3D `InpaintSurface.cpp` Correctness & Safety Fixes ([`upstream_pr/`](upstream_pr/))
+- [`fix_inpaint_surface.patch`](upstream_pr/fix_inpaint_surface.patch): `volume-cartographer/core/src/InpaintSurface.cpp` + `test_inpaint_surface.cpp`.
+- [`test_pr_inpaint_surface.cpp`](upstream_pr/test_pr_inpaint_surface.cpp): Standalone C++17 regression suite verifying 0 origin singularities on `radius=70` wide holes (`144 -> 0`), outer-padding exclusion, and per-axis spacing.
+- [`PR_DESCRIPTION.md`](upstream_pr/PR_DESCRIPTION.md): Ready-to-review upstream PR write-up (`-49.3%` to `-83.9%` exact `DistLoss + StraightLoss` RMSE drop).
+- Independent zero-network benchmark script: `python3 tests/benchmark_inpaint_exact.py` reproduces exact 1:1 `DistLoss + StraightLoss` comparisons locally.
+
+### PR #2 — `vc_reader` Bit-Packed SWAR `thinning::skeleton` ([`upstream_pr_2/`](upstream_pr_2/))
+- [`perf_thinning_skeleton.patch`](upstream_pr_2/perf_thinning_skeleton.patch): Single-file patch for `vc_reader/src/cpp/thinning/skeleton.cpp` (backing `vc_reader.thinning.skeletonize` & `vc_reader.transforms.MedialSurface`).
+- **Measured on real synchrotron CT volumes (`PHerc0172`, `PHerc0139`, `PHerc1447`, AppleClang `-std=c++20 -O3`, bit-identical `memcmp == 0`)**:
+  - `1×4096×4096` (`PHerc0172` smooth sheets, **1T**): **`6.4–6.7×` faster** (`124–176 ms -> 18.5–26.9 ms`), per-slice workspace RAM **`43.92 MB -> 2.16 MB` (`-95.1%`)**.
+  - `128×512×512` 3D scroll volumes (`PHerc0172`, `PHerc0139`, `PHerc1447`, `ThreadPool`): **`22.5–46.4×` faster** (`244–398 ms -> 7.7–11.7 ms`), per-slice workspace RAM **`-92.2%` to `-95.2%`**.
+- [`test_skeleton_bitpacked.cpp`](upstream_pr_2/test_skeleton_bitpacked.cpp): Zero-dependency differential oracle verifying **1,536** exhaustive 3×3 patches, **906** adversarial cases (up to `8192` wide, multi-slice, in-place aliasing), and all upstream `test_native_thinning.cpp` contracts — **0 warnings** (`-std=c++20`/`-std=c++23 -Wall -Wextra -Werror -Wpedantic -Wconversion`) and **0 errors under ASan + UBSan** (`-fno-sanitize-recover=all`).
+- [`PR_DESCRIPTION.md`](upstream_pr_2/PR_DESCRIPTION.md): Ready-to-review upstream PR write-up.
+
+### PR #3 — `vc_reader` Pure-1T Bit-Exact Directional & Radial Blurs ([`upstream_pr_3/`](upstream_pr_3/))
+- [`perf_directional_blurs.patch`](upstream_pr_3/perf_directional_blurs.patch): Header-only CPU fast paths for `vc_reader/src/cpp/transforms/cpu/{oriented_blur.hpp,motion_blur.hpp,zoom_blur.hpp}` (zero internal worker pool inside `transforms/cpu/`, CUDA-shared kernels untouched, `VCR_TARGET_CLONES` AVX2 ready).
+- **Measured on real synchrotron CT volumes (`PHerc0172`, `PHerc0139`, `PHerc1447`, pure `1T`, bit-identical `memcmp == 0`)**:
+  - `OrientedBlur(2.0, 1.0)`: **`13.7–20.0×` faster 1T** (`128×192×192`: `887–1,100 ms -> 52.9–55.0 ms`; `64×256×256`: `916 -> 46.8 ms`; 2D `512×512`: `14.6×`).
+  - `MotionBlur(len=12, s=11)`: **`14.7–18.6×` faster 1T** (`128×192×192`: `392–433 ms -> 23.4–26.7 ms`; `64×256×256`: `401 -> 21.5 ms`; 2D `512×512`: `15.4×`).
+  - `ZoomBlur(str=0.25, s=11)`: **`6.1–8.0×` faster 1T** in 3D (`4.5×` in 2D `512×512`), including exact bit-parity for non-dyadic centers (`{0.3, 0.7, 0.13}`).
+- [`test_pr3_directional_blurs.cpp`](upstream_pr_3/test_pr3_directional_blurs.cpp): **1,316 / 1,316** adversarial 2D/3D oracle cases passing (`memcmp == 0`) under `-std=c++20 -O3`, `-ffp-contract=off`, `-std=c++23 -Wall -Wextra -Werror -Wpedantic -Wshadow`, and **ASan + UBSan** (`-fno-sanitize-recover=all`), **0 `-Wconversion` warnings** on added code.
+- [`PR_DESCRIPTION.md`](upstream_pr_3/PR_DESCRIPTION.md): Ready-to-review upstream PR write-up.
+
+### PR #4 — `vc_reader` Pure-1T Bit-Exact 2D/3D `Affine` & `Elastic` Spatial Resampling ([`upstream_pr_4/`](upstream_pr_4/))
+- [`perf_spatial_resample.patch`](upstream_pr_4/perf_spatial_resample.patch): Single-file patch for `vc_reader/src/cpp/transforms/cpu/spatial.hpp` (compile-time `<Border, Nearest, HasField, DisplacedId>` dispatch, stack-hoisted affine/grid registers, upfront finiteness & lazy checked-fill validation, affine row-level OOB skip + interior interval kernels, and dedicated 2D/3D `Elastic` & multi-channel `C=3` fast paths).
+- **Measured on real synchrotron CT volumes (`PHerc0172`, `PHerc0139`, `PHerc1447`, pure `1T`, bit-identical `memcmp == 0`)**:
+  - 3D `Affine` (`128×128×128` / `128×192×192` / `64×256×256`): **`2.1–2.7×`** on `float32` CT images, **`2.8–4.2×`** on `uint8` `C=1` labels, **`1.6–2.3×`** on `C=3` triplet segmentation stacks.
+  - 3D `Elastic` (`border=true`): **`1.8–2.1×`** on `float32` CT images, **`2.4–2.7×`** on `uint8` `C=1` labels, **`2.0–2.4×`** on `C=3` triplet labels.
+  - 2D `512×512`: **`2.6–5.5×`** on `Affine`, **`1.8–2.5×`** on `Elastic` (`C=1` and `C=3`).
+- [`test_pr4_spatial_resample.cpp`](upstream_pr_4/test_pr4_spatial_resample.cpp): **1,377 / 1,377** adversarial 2D/3D cases passing (`memcmp == 0`) under `-std=c++20 -O3`, `-ffp-contract=off`, `-std=c++23 -Wall -Wextra -Werror -Wpedantic -Wshadow`, and **ASan + UBSan** (`-fno-sanitize-recover=all`), **0 `-Wconversion` warnings** on added code.
+- [`PR_DESCRIPTION.md`](upstream_pr_4/PR_DESCRIPTION.md): Ready-to-review upstream PR write-up.
+
+---
+
+## 9. Honest Limitations & Scope
+
+- **Monotonic branch requirement for `coupled-repair`**: Aligning $K \ge 2$ independent `.tifxyz` meshes onto a shared $(u, v)$ column grid currently auto-crops to the longest monotonic overlap span (normal cosine `> 0.65`) to avoid 180° hairpin cross-talk. Full-spiral multi-sheet parameterization across multiple hairpins requires partitioning at fold lines first.
+- **Natural papyrus cracks / delaminations**: When a physical sheet has a genuine dark void/crack in the CT volume (`cal_s1`), CT-guided snapping cannot invent papyrus density where none exists; geometric smoothness anchors hold the surface steady without hallucination.
+- **Tight pinch crinkle tips (`< 8 vox` inter-wrap spacing)**: On extreme `±10 vox` crinkle folds, single-surface `tile-snap --upsample 4 --crinkle --passes 2` (`19,481` vertices) records `497 / 9,840` moved vertices (`5.05%` of moved, `2.55%` of all vertices) whose straight `p0 -> p1` chord dips below the raw air threshold — primarily where off-sheet air-void vertices pull across a crinkle trough back onto the same crinkled sheet (visually audited in [Figure 10](assets/10_PHerc0172_4x_crinkle_forensic_xy_ct.png)); for colliding or `< 8 vox` pinched adjacent sheets, use `coupled-repair` for hard non-crossing separation.
+- **Zero ink synthesis**: `ScrollLOGISMOS` strictly optimizes 3D surface geometry (`x.tif`, `y.tif`, `z.tif`). Improved ink visibility comes solely from snapping the sampling surface onto the true physical papyrus recto and reducing depth wobble.
