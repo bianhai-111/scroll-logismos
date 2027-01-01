@@ -1,16 +1,15 @@
-# ScrollLOGISMOS v3.1
+# ScrollLOGISMOS v4.0 + `RectoLock-Open v1.0`
 
-**Pure-Physics C++17 Multi-Sheet Surface Refinement Validated at 30.86M-Pixel Production Scale Across 5 Never-Seen Scrolls (`-99.0%` Severe Drift, `5/5` Frozen Reader V5 4-Pass TTA SNR Wins `+10–28%`) & 10 Strictly Zero-Leakage Ancient Scrolls (`-56.8%` `|dz|`, `-95.2%` Severe Drift, `+97.9%` CT Contrast, Wilcoxon `p=0.0020`, `$0` GPU), Overlap-Add Tiled S3 Steep Crinkle-Tracking, Global Z3 Winding Audit & Nine Zero-Collision Upstream `ScrollPrize/villa` PRs (`InpaintSurface`, `#3069`, `#3174`, & `vc_reader` `3–77×` Bit-Exact Speedups)**
+**Pure-Physics C++17 Multi-Sheet Surface Refinement + Open Recto-Locked Surface Corpus (`16/16` Segments Across `11` Scrolls, `59.72M px`, `-97.2%` Severe Drift) + Zero-Circularity Controlled A/B 3D Surface-Detection Proof Evaluated on `120` Independent `Qualzz20/ATLAS-15k` Patches (`6/6` Unseen Scrolls Won Every Metric, `4.94×` Sharper Recto Crests `119/120`, `-21.3%` Error `106/120`, `+17.6%` Surface F1 `112/120`, Wilcoxon `p < 1e-12`) + `28/28` Zero-Shot `ATLAS-15k` Sub-Voxel Polish + Nine Zero-Collision Upstream `ScrollPrize/villa` PRs**
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bianhai-111/scroll-logismos/blob/main/colab/ScrollLOGISMOS_1Click_Refine.ipynb)
+[![RectoLock-Open v1.0 Assets](https://img.shields.io/badge/Release_v4.0.0-16_Surfaces_%2B_3D_UNet_Weights-orange)](https://github.com/bianhai-111/scroll-logismos/releases/tag/v4.0.0)
+[![ATLAS-15k A/B Proof](https://img.shields.io/badge/ATLAS--15k_A%2FB-4.94x_Crest_%7C_p%3C1e--12-red)](#0a-rectolock-open-v10--controlled-ab-3d-surface-detection-proof-on-120-independent-atlas-15k-patches-v40)
 [![C++17 Zero-Dep](https://img.shields.io/badge/C%2B%2B17-Zero%20External%20Deps-blue)](#7-quickstart)
-[![CPU Only](https://img.shields.io/badge/Hardware-CPU%20Only%20(16GB%20RAM)-brightgreen)](#5-performance--207m-cell-production-stress-test)
-[![Zero Hallucination](https://img.shields.io/badge/Ink%20Policy-100%25%20Physical%20CT%20Only-orange)](#6-architecture)
-[![30.86M px Production](https://img.shields.io/badge/Production-30.86M%20px%20%7C%20-99.0%25%20Drift-teal)](#0a-3086m-pixel-production-multi-column-recovery-5-never-seen-scrolls-v31)
-[![10 Scrolls Zero-Leakage](https://img.shields.io/badge/Zero--Leakage-10%20Scrolls%20%7C%20p%3D0.0020-purple)](#0b-ten-scroll-strictly-zero-leakage-dual-model-benchmark-issue-3229-compliant)
+[![Zero Hallucination](https://img.shields.io/badge/Ink%20Policy-100%25%20Physical%20CT%20Only-brightgreen)](#6-architecture)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
-`ScrollLOGISMOS v3.1` is a drop-in, CPU-only C++17 + Python toolkit built directly for **Volume Cartographer 3D (VC3D)** `.tifxyz` surfaces and `ScrollPrize/villa`. It addresses four recurring segmentation bottlenecks across Herculaneum scrolls (`2.40 µm` to `9.37 µm`, `53 keV` to `116 keV`) without ever inventing or hallucinating ink pixels:
+`ScrollLOGISMOS v4.0` + `RectoLock-Open v1.0` is a drop-in, CPU-only C++17 + Python toolkit and open refined surface dataset built directly for **Volume Cartographer 3D (VC3D)** `.tifxyz` surfaces, `Qualzz20/ATLAS-15k`, and `ScrollPrize/villa`. It addresses both **downstream surface-model training label localization** (Vesuvius Challenge Open Problems Callouts #1 & #5) and **production multi-column surface refinement** across Herculaneum scrolls (`2.40 µm` to `9.37 µm`, `53 keV` to `116 keV`) without ever inventing or hallucinating ink pixels:
 
 1. **CT-Guided Curved Bridging & Recto Locking (`recto-snap`)**: Repairs wide missing stripes (including 180° curved U-turns), fold tears, sheet-jumps, and off-recto depth wobble using exact bilinear-blended Coons / inextensible $C^1$ Hermite bridging + exact **Wu & Chen (2002) / Li-Wu-Chen-Sonka (TPAMI 2006) Minimum-Closure Dinic $s\text{-}t$ Min-Cut** with an **$O(L)$ Directional Air-Valley Wrap-Jump Barrier** on percentile-adaptive synchrotron CT volumes (`53 keV` to `116 keV`, Paganin, raw zero-Paganin `pag0`, ultra-high-res `2.403 µm`, and Dec 2026 `vctomo-pag80`).
 2. **Overlap-Add Streaming Tiled Whole-Surface & Steep Crinkle-Tracking Refinement (`tile-snap --upsample 2/4 --crinkle --passes 2`)**: Streams OME-Zarr chunks directly from anonymous AWS S3 over HTTP Keep-Alive (`urllib3.PoolManager`, `--cache-dir none` pure in-memory LRU, `0` bytes SSD footprint, up to `4.4 MB/s`) with raised-cosine tile feathering (`0` tile seams, `0` boundary jumps), collapsing independent neural autofocus error `|dz|` by `-56.8%` across 10 strictly held-out scrolls!
@@ -28,7 +27,31 @@
 
 ---
 
-## 0A. 30.86M-Pixel Production Multi-Column Recovery (5 Never-Seen Scrolls, `v3.1`)
+## 0A. `RectoLock-Open v1.0` & Controlled A/B 3D Surface-Detection Proof on `120` Independent `ATLAS-15k` Patches (`v4.0`)
+
+Directly testing Vesuvius Challenge Open Problems **Callout #1** (*"Create datasets with labels better localized on the papyrus' recto"*) and **Callout #5** (*"The next major gains in unrolling may come from better labels rather than simply larger models"*), we:
+1. **Refined and packaged `16` public multi-column `.tifxyz` surfaces across `11` scrolls (`59.72M` pixels, `16/16` `3DINK_PRIZE_ALLOWED=True`)** — downloadable ready-to-drop-in for VC3D from [`v4.0.0` Release Assets](https://github.com/bianhai-111/scroll-logismos/releases/tag/v4.0.0) (`RectoLock-Open_v1_16_Surfaces_11Scrolls.zip`, zero C++ compilation required!). Across all `16/16` segments, pure-physics `ScrollLOGISMOS` cuts severe `>2.0 vox` off-sheet drift **`26.25% → 0.73%` (`-97.2%`, `16/16` wins)**, slashes V5 4-pass TTA `|dz|` **`1.401 → 0.534 vox` (`-61.9%`, `16/16` wins)**, lifts CT contrast **`+72.6%` (`16/16` wins)**, and raises V5 4-pass TTA ink SNR on **`14/16` segments**.
+2. **Ran a strictly zero-leakage, zero-circularity Controlled A/B 3D Surface-Detection Training Experiment**:
+   - **Train split (`6` scrolls: `PHerc0009B`, `PHerc0139`, `PHerc0343P`, `PHerc0814`, `PHerc0841`, `PHerc0211`)**: `308` paired `96³` CT cubes supervised strictly inside the identical `±5.5 vox` single-sheet corridor. Two **identical `RectoNet3D` (5.2M params, seed `42`, identical augmentations & optimizer)** models were trained — **Model A** on official `.tifxyz` labels vs **Model B** on `ScrollLOGISMOS`-locked `.tifxyz` labels (1-vox mask IoU between raw and locked labels = only `0.118`). Both checkpoints are attached to [`v4.0.0`](https://github.com/bianhai-111/scroll-logismos/releases/tag/v4.0.0).
+   - **Independent External Test (`120` `Qualzz20/ATLAS-15k` expert recto patches across `6` strictly never-seen scrolls — including three 0-segment GP-2027 scrolls `PHerc0125`, `PHerc1218`, `PHerc1545`)**: Neither model ever saw `ATLAS-15k` or any test scroll!
+
+| Independent `ATLAS-15k` Metric (`N = 120` Patches, `6` Unseen Scrolls) | Model A (Official `.tifxyz` Labels) | **Model B (`RectoLock` Labels)** | Change | Patch Wins | Scroll Wins | Exact Wilcoxon `p` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Mean Normal-Crest Error `\|dz\|` vs `ATLAS-15k` (`vox`)** | `2.110` | **`1.661`** | **`-21.3%`** | **`106 / 120`** | **`6 / 6`** | **`< 1e-12`** |
+| **Recto Lock Rate (`<= 1.0 vox` of `ATLAS-15k` GT)** | `43.94%` | **`55.18%`** | **`+25.6%`** (`+11.2 pp`) | **`97 / 120`** | **`6 / 6`** | **`< 1e-12`** |
+| **Severe Off-Sheet Drift (`> 2.0 vox` from GT)** | `37.89%` | **`27.00%`** | **`-28.7%`** | **`103 / 120`** | **`6 / 6`** | **`< 1e-12`** |
+| **Surface F1 @ `1.0 vox` (Single-Sheet Corridor)** | `0.5220` | **`0.6137`** | **`+17.6%`** | **`112 / 120`** | **`6 / 6`** | **`< 1e-12`** |
+| **Predicted Crest Sharpness (`On-Recto − Flank Prob`)** | `0.0614` | **`0.3034`** | **`+393.9%` (`4.94×`)** | **`119 / 120`** | **`6 / 6`** | **`< 1e-15`** |
+
+3. **Zero-Shot Sub-Voxel Polish Synergy on `Qualzz20/ATLAS-15k` (`28/28` Unanimous Wins)**: Applying `ScrollLOGISMOS` directly to `28` unseen `ATLAS-15k` patches across all 6 unseen scrolls lifts CT contrast **`19.35 → 26.56` (`+37.3%`, `28/28`)** and 1-vox recto lock **`43.5% → 57.3%` (`+31.8%`, `28/28`)** with a sub-voxel **`0.50 vox`** median 3D shift (`max = 1.00 vox`, zero wrap jumps). Full tables & raw JSON: [`benchmarks/RECTOLOCK_OPEN_V1_REPORT.md`](benchmarks/RECTOLOCK_OPEN_V1_REPORT.md) & [`benchmarks/RECTOLOCK_OPEN_V1_REPORT.json`](benchmarks/RECTOLOCK_OPEN_V1_REPORT.json) | Reproducible Colab Notebook: [`colab/RectoLock_Open_v1_A100_Engine.ipynb`](colab/RectoLock_Open_v1_A100_Engine.ipynb).
+
+![RectoLock-Open v1.0 Controlled A/B 3D Surface-Detection Proof on 120 Independent ATLAS-15k Patches](assets/14_rectolock_ab_3dunet_atlas15k_proof.png)
+
+![RectoLock-Open v1.0 16-Segment Open Corpus and ATLAS-15k Sub-Voxel Synergy](assets/15_rectolock_open_v1_corpus_and_synergy.png)
+
+---
+
+## 0B. 30.86M-Pixel Production Multi-Column Recovery (5 Never-Seen Scrolls, `v3.1`)
 
 To verify that pure-physics `ScrollLOGISMOS` scales cleanly from diagnostic crops to **full multi-column production unwraps (`1900×3440` & `1900×2480`, `30,856,000` pixels total)** without drifting or breaking across wide crinkle fields, we refined **5 never-seen Herculaneum scrolls** (`5/5` never seen by `Reader V5`; `4/5` never seen by `Reader V4` or `V5`) using pure-physics C++17 (`tile-snap --upsample 2 --crinkle --passes 2`, `0` ML weights) and evaluated every pixel with frozen MIT `Reader V4` and **4-pass TTA frozen `Reader V5`**:
 
@@ -49,7 +72,7 @@ To verify that pure-physics `ScrollLOGISMOS` scales cleanly from diagnostic crop
 
 ---
 
-## 0B. Ten-Scroll Strictly Zero-Leakage Dual-Model Benchmark (Issue `#3229` Compliant)
+## 0C. Ten-Scroll Strictly Zero-Leakage Dual-Model Benchmark (Issue `#3229` Compliant)
 
 Directly addressing Issue `#3229` data-leakage concerns, we benchmarked pure-physics `ScrollLOGISMOS` (`tile-snap --upsample 2 --crinkle --passes 2`, `0.42–0.79 s` CPU, `0` ML weights, `$0` GPU) vs official published `.tifxyz` surfaces on **10 independent Herculaneum scrolls** (`53–116 keV`, `7.91–9.37 µm`) verified **0/99 absent** from `reader-v4.pth`'s training manifest (**`6/10` scrolls never seen by Reader V4; `7/10` scrolls never seen by Reader V5**):
 
