@@ -1,25 +1,50 @@
-# ScrollLOGISMOS v2.2
+# ScrollLOGISMOS v3.0
 
-**Zero-Hallucination Coupled Multi-Sheet Graph-Cut Repair, Overlap-Add Tiled S3 Steep Crinkle-Tracking Refinement, Global Z3 Winding Audit & Six Zero-Collision Upstream `ScrollPrize/villa` C++ PRs (`InpaintSurface` Bugfixes + `vc_reader` Skeletonization, Directional Blurs, Spatial Resampling, 20–77× 3D FFT & 4–15× MedianFilter + ASan OOB Fix)**
+**Pure-Physics C++17 Multi-Sheet Surface Refinement Validated Across 10 Strictly Zero-Leakage Ancient Scrolls (`-56.8%` Frozen Reader V5 AutoFocus `|dz|`, `-95.2%` Severe Drift, `+97.9%` CT Contrast, Wilcoxon `p=0.0020`, `$0` GPU), Overlap-Add Tiled S3 Steep Crinkle-Tracking, Global Z3 Winding Audit & Nine Zero-Collision Upstream `ScrollPrize/villa` PRs (`InpaintSurface`, `#3069`, `#3174`, & `vc_reader` `3–77×` Bit-Exact Speedups)**
 
 [![C++17 Zero-Dep](https://img.shields.io/badge/C%2B%2B17-Zero%20External%20Deps-blue)](#7-quickstart)
 [![CPU Only](https://img.shields.io/badge/Hardware-CPU%20Only%20(16GB%20RAM)-brightgreen)](#5-performance--207m-cell-production-stress-test)
 [![Zero Hallucination](https://img.shields.io/badge/Ink%20Policy-100%25%20Physical%20CT%20Only-orange)](#6-architecture)
-[![6 Scrolls Verified](https://img.shields.io/badge/Validated-6%20Scrolls%20%7C%202.4%E2%80%939.4%C2%B5m-purple)](#3-six-scroll-nine-cube-validation-0--601-wrap-jumps--000--cross-reconstruction-invariance)
+[![10 Scrolls Zero-Leakage](https://img.shields.io/badge/Zero--Leakage-10%20Scrolls%20%7C%20p%3D0.0020-purple)](#0-ten-scroll-strictly-zero-leakage-dual-model-benchmark-issue-3229-compliant)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
-`ScrollLOGISMOS v2.2` is a drop-in, CPU-only C++17 + Python toolkit built directly for **Volume Cartographer 3D (VC3D)** `.tifxyz` surfaces and `ScrollPrize/villa`. It addresses four recurring segmentation bottlenecks across Herculaneum scrolls (`2.40 µm` to `9.37 µm`, `53 keV` to `116 keV`) without ever inventing or hallucinating ink pixels:
+`ScrollLOGISMOS v3.0` is a drop-in, CPU-only C++17 + Python toolkit built directly for **Volume Cartographer 3D (VC3D)** `.tifxyz` surfaces and `ScrollPrize/villa`. It addresses four recurring segmentation bottlenecks across Herculaneum scrolls (`2.40 µm` to `9.37 µm`, `53 keV` to `116 keV`) without ever inventing or hallucinating ink pixels:
 
 1. **CT-Guided Curved Bridging & Recto Locking (`recto-snap`)**: Repairs wide missing stripes (including 180° curved U-turns), fold tears, sheet-jumps, and off-recto depth wobble using exact bilinear-blended Coons / inextensible $C^1$ Hermite bridging + exact **Wu & Chen (2002) / Li-Wu-Chen-Sonka (TPAMI 2006) Minimum-Closure Dinic $s\text{-}t$ Min-Cut** with an **$O(L)$ Directional Air-Valley Wrap-Jump Barrier** on percentile-adaptive synchrotron CT volumes (`53 keV` to `116 keV`, Paganin, raw zero-Paganin `pag0`, ultra-high-res `2.403 µm`, and Dec 2026 `vctomo-pag80`).
-2. **Overlap-Add Streaming Tiled Whole-Surface & Steep Crinkle-Tracking Refinement (`tile-snap --upsample 4 --crinkle --passes 2`)**: Streams OME-Zarr chunks directly from anonymous AWS S3 across arbitrarily large multi-column scroll strips with raised-cosine tile feathering (`0` tile seams, `0` boundary jumps) and optional 2-pass steep crinkle-tracking (`20-vox -> 5-vox`, updating `meta.json` `scale` cleanly) to flatten `±10 vox` papyrus crinkles into a razor-straight horizontal surface-volume ribbon (**air-void dropouts `-88.3%`**, **3-slice thin capture `40.2% -> 74.7%`**!).
+2. **Overlap-Add Streaming Tiled Whole-Surface & Steep Crinkle-Tracking Refinement (`tile-snap --upsample 2/4 --crinkle --passes 2`)**: Streams OME-Zarr chunks directly from anonymous AWS S3 over HTTP Keep-Alive (`urllib3.PoolManager`, `--cache-dir none` pure in-memory LRU, `0` bytes SSD footprint, up to `4.4 MB/s`) with raised-cosine tile feathering (`0` tile seams, `0` boundary jumps), collapsing independent neural autofocus error `|dz|` by `-56.8%` across 10 strictly held-out scrolls!
 3. **True Coupled $K \ge 2$ Multi-Wrap Non-Crossing Un-Crossing (`coupled-repair`) & Global Z3 Winding Audit (`winding-audit`)**: Simultaneously optimizes $K$ adjacent papyrus wraps with hard non-crossing separation constraints (`147 -> 0` on `PHerc0139` and `30 -> 0` interior crossings on `PHerc1447` adversarial collision tests on real meshes), paired with a Bombe BFS + Z3 MaxSMT global winding auditor that detects duplicate wraps (e.g., `PHerc0139 w045 == w046`) and emits contradiction-free `relative_windings` JSON for `spiral-fitting`.
-4. **Six Zero-Collision Upstream `ScrollPrize/villa` C++ PRs** (3 live PRs independently verified & recommended for merge by `@villa-review`, 3 additional zero-conflict branches pushed & ready on `bianhai-111/villa`):
+4. **Nine Zero-Collision Upstream `ScrollPrize/villa` PRs** (3 live OPEN PRs `#3167–#3169` independently verified & recommended for merge by `@villa-review`, plus 6 zero-conflict branches pushed & ready on `bianhai-111/villa` respecting the 3-open-PR cap):
    - **PR #3167** ([`ScrollPrize/villa#3167`](https://github.com/ScrollPrize/villa/pull/3167) · [`upstream_pr/`](upstream_pr/)): Fixes 3 bugs in `volume-cartographer/core/src/InpaintSurface.cpp` — anisotropic `medianKnownSpacing()` collapse (`-49.3%` to `-83.9%` exact `DistLoss+StraightLoss` RMSE drop on our real `PHerc0139`/`PHerc1447` cutouts; independently verified by `@villa-review` across 32 random windows/scroll with pooled real-Ceres RMSE `3.42 -> 1.88 vox` on `PHerc0139 w025` and `4.55 -> 4.11 vox` on `PHerc1447 w062`, and `25.5 -> 0.037 vox` on the anisotropic plane doctest), outer-padding Ceres DOF leak (up to `0.67 vox` shift eliminated), and 64-iteration `diffuseFill` `(0,0,0)` seeding cap (`144 -> 0` unseeded diffusion cells, zero `cv::Mat` clones).
    - **PR #3168** ([`ScrollPrize/villa#3168`](https://github.com/ScrollPrize/villa/pull/3168) · [`upstream_pr_2/`](upstream_pr_2/)): Replaces `vc_reader/src/cpp/thinning/skeleton.cpp` (backing `vc_reader.thinning.skeletonize` & `transforms.MedialSurface`) with 64-pixel bit-parallel SWAR Zhang–Suen / Guo–Hall thinning, word-level dirty frontiers, and `StaticPool` slice parallelism — **`6.4–6.7×` faster 1T (`4096²`)**, **`22.5–46.4×` faster on `128×512×512` 3D scroll CT masks**, **`-92%` to `-95%` per-slice workspace RAM**, **100% bit-identical** (independently verified on Linux x86-64 GCC 15.2 by `@villa-review`: `208.1 -> 30.3 ms` = `6.9×` 1T, `96 -> 2.16 MiB` peak heap, `353.3 -> 18.5 ms` = `19.1×` on 4 CPUs; includes `@villa-review`'s partial-overlap `memmove` & single-thread reference benchmark fixes).
    - **PR #3169** ([`ScrollPrize/villa#3169`](https://github.com/ScrollPrize/villa/pull/3169) · [`upstream_pr_3/`](upstream_pr_3/)): Pure-1T CPU fast paths (CUDA-safe, `VCR_TARGET_CLONES`) for `vc_reader/src/cpp/transforms/cpu/{oriented_blur,motion_blur,zoom_blur}.hpp` — **`13.7–20.0×`** on `OrientedBlur`, **`14.7–18.6×`** on `MotionBlur`, **`6.1–8.0×`** on 3D `ZoomBlur` (independently verified on Linux x86-64 Clang 21.1 by `@villa-review`: `13.6× / 18.5× / 11.0×` byte-identical; byte-identical under default Clang/GCC and `-ffp-contract=off`, within `<= 4 ULP` under GCC `-march=x86-64-v3` FMA contraction).
    - **PR #4 Branch Ready** ([`compare`](https://github.com/ScrollPrize/villa/compare/main...bianhai-111:villa:perf/vc-reader-spatial-resample) · [`upstream_pr_4/`](upstream_pr_4/)): Pure-1T CPU fast paths (byte-identical under default builds & `-ffp-contract=off`, CUDA-safe, `VCR_TARGET_CLONES`) for `vc_reader/src/cpp/transforms/cpu/spatial.hpp` (`Affine` & `Elastic` 2D/3D) — **`1.8–5.5×`** across `float32` CT images and `uint8` `C=1/C=3` label stacks (`1,377/1,377` adversarial + ASan/UBSan cases passing).
    - **PR #5 Branch Ready** ([`compare`](https://github.com/ScrollPrize/villa/compare/main...bianhai-111:villa:perf/vc-reader-fast-fft) · [`upstream_pr_5/`](upstream_pr_5/)): Zero-dependency mixed-radix (`4/2/3/5`) Stockham auto-sort R2C/C2R pruned 3D/2D FFT + linear `FDA` residual for `vc_reader/src/cpp/transforms/{shared/fourier.hpp,cpu/gibbs_ringing.hpp,cpu/fourier_domain_adaptation.hpp}` (CUDA `cuFFT` untouched, `VCR_TARGET_CLONES`, zero-alloc Bluestein fallback for prime lengths) — **`61.3–77.0×`** on default `FDA(fraction=0.1)` (`1,503 -> 19.5 ms`), **`28.8–51.3×`** on `GibbsRinging`, **`20.0–29.4×`** even on full-spectrum `FDA(fraction=1.0)`, and **`9.6–11.1×`** on prime `67³` (`701/701` adversarial + ASan/UBSan + `-ffp-contract=off` passing, `worst_f32 = 1.19e-6`, `worst_f64 = 1.11e-14`).
    - **PR #6 Branch Ready** ([`compare`](https://github.com/ScrollPrize/villa/compare/main...bianhai-111:villa:perf/vc-reader-fast-median) · [`upstream_pr_6/`](upstream_pr_6/)): Pure-1T 0-ULP bit-identical `MedianFilter` acceleration + **fixes an ASan-verified upstream heap-buffer-overflow in `shared/median.hpp:189`** (`median3_rows` OOB read past `ix` whenever `nx % lanes == 1`, e.g., `nx = 1, 33, 65, 129`) via a 0–1-principle-proven 3-stage separable `3×3×3` network (`median27_volume`) and exact 256-quantile lazy two-level Perreault–Hébert refinement (`median_quantile_exact`) — **`9.2–15.6×`** on `uint8 k=3`, **`3.8–9.6×`** on `float32 k=3`, **`8.7–14.2×`** on exact continuous `float32 k=5/7` (`796/796` 0-ULP bit-identical + `318/318` ASan/UBSan passing).
+   - **PR #7 Branch Ready** ([`compare`](https://github.com/ScrollPrize/villa/compare/main...bianhai-111:villa:fix/lasagna-pred-dt-uint8-mask) · [`upstream_pr_7/`](upstream_pr_7/)): Fixes Issue `#3069` (`lasagna/preprocess_cos_omezarr.py` `uint8` bitwise `~mask` freezing off-surface EDT at constant `80` on `96.9%` of voxels) + CPU regression test (`PredDtSlabEncodingTests`).
+   - **PR #8 Branch Ready** ([`compare`](https://github.com/ScrollPrize/villa/compare/main...bianhai-111:villa:fix/spiral-fitting-track-exclusion-split) · [`upstream_pr_8/`](upstream_pr_8/)): Fixes Issue `#3174` (`spiral-fitting/tracks.py` & `track_graph.py` `track_exclusion_radius > 0` silent cross-gap chord corruption, orphan chords, and stale arc lengths) with vectorized `O(N)` contiguous-run splitting + regression test (`TrackExclusionSplittingTests`).
+   - **PR #9 Branch Ready** ([`compare`](https://github.com/ScrollPrize/villa/compare/main...bianhai-111:villa:perf/vc-reader-fast-defocus) · [`upstream_pr_9/`](upstream_pr_9/)): Pure-1T bit-exact (`max_rel = 0.00e+00`) Z-symmetric folded + hybrid 1D/2D SAT acceleration for `vc_reader/src/cpp/transforms/cpu/defocus.hpp` — **`3.1–59.7×`** on 3D `128³` CT `f32` (`r=12.0`: `4.7–5.6 s -> 94–110 ms`) and **`3.2–43.0×`** on 2D `512²` (`190/190` correctness + `168/168` ASan/UBSan tests, C++23 `-Werror` clean).
+
+---
+
+## 0. Ten-Scroll Strictly Zero-Leakage Dual-Model Benchmark (Issue `#3229` Compliant)
+
+Directly addressing Issue `#3229` data-leakage concerns, we benchmarked pure-physics `ScrollLOGISMOS` (`tile-snap --upsample 2 --crinkle --passes 2`, `0.42–0.79 s` CPU, `0` ML weights, `$0` GPU) vs official published `.tifxyz` surfaces on **10 independent Herculaneum scrolls** (`53–116 keV`, `7.91–9.37 µm`) verified **0/99 absent** from `reader-v4.pth`'s training manifest (**`6/10` scrolls never seen by Reader V4; `7/10` scrolls never seen by Reader V5**):
+
+| Metric (`N = 10` Independent Scrolls) | Official `.tifxyz` (Mean) | **ScrollLOGISMOS (Mean)** | Mean Change | Win Rate | Exact Wilcoxon `p` (2-sided) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Physical CT Two-Sided Contrast (`z=0`)** | `33.38` | **`63.63`** | **`+97.9%`** | **`10 / 10`** | **`0.00195`** |
+| **CT Air-Void Drop (`%` off-sheet)** | `15.13%` | **`4.11%`** | **`-75.7%`** | **`10 / 10`** | **`0.00195`** |
+| **CT 1-Voxel Recto Sheet Lock (`%`)** | `24.81%` | **`49.00%`** | **`+98.0%`** | **`10 / 10`** | **`0.00195`** |
+| **Thin 3-Slice Signal Capture (`%`)** | `47.17%` | **`71.58%`** | **`+52.6%`** | **`10 / 10`** | **`0.00195`** |
+| **Independent Frozen `Reader V5` AutoFocus `|dz|`** | `1.248 vox` | **`0.527 vox`** | **`-56.8%`** (`-63.2%` med) | **`10 / 10`** | **`0.00195`** |
+| **`Reader V5` In-Focus Surface (`|dz| <= 1.0 vox`)** | `47.52%` | **`88.44%`** (`92.6%` med) | **`+88.9%`** | **`10 / 10`** | **`0.00195`** |
+| **`Reader V5` Severe Off-Sheet Drift (`|dz| > 2.0 vox`)** | `19.62%` | **`1.09%`** (`0.2%` med) | **`-95.2%`** (`-99.4%` med) | **`10 / 10`** | **`0.00195`** |
+| **Frozen `Reader V5` Ink SNR (`p99.5 / MAD`)** | `6.12` | **`7.04`** | **`+29.8%`** (`+47.8%` med) | `7 / 10` | `0.264` |
+
+- **7/7 Never-Seen-by-V5 subset** (`PHerc0841`, `PHerc0306B`, `PHerc1447`, `PHerc0343`, `PHerc0211`, `PHerc0800`, `PHerc0172`): neural autofocus error `|dz|` collapses **`-59.3%`** (`1.251 -> 0.486 vox`, `7/7` wins, `p = 0.0156`), with severe `>2 vox` drift plunging to `0.0%–1.4%`.
+- **Downstream Ink Wins**: On never-seen `PHerc0306B w074`, frozen MIT Reader V4 high-confidence Greek ink (`>0.5`) **more than doubles (`6.85% -> 14.73%`, `+115%`)** while Reader V5 SNR jumps **`+40.2%`**; `PHerc0172` (`+57.2%`), `PHerc1447` (`+54.4%`), `PHerc0343` (`+52.9%`), `PHerc0814` (`+50.4%`), and `PHerc0009B` (`+59.8%`) all post huge Reader V5 ink SNR gains even AFTER V5's own built-in neural autofocus runs! Full per-scroll breakdown and JSON data: [`benchmarks/MASTER_10SCROLL_BENCHMARK.md`](benchmarks/MASTER_10SCROLL_BENCHMARK.md) & [`benchmarks/MASTER_10SCROLL_BENCHMARK.json`](benchmarks/MASTER_10SCROLL_BENCHMARK.json).
+
+![10-Scroll Strictly Zero-Leakage Benchmark](assets/11_10scroll_zero_leakage_benchmark.png)
 
 ---
 
@@ -193,9 +218,9 @@ python3 cli/scroll_logismos_cli.py coupled-repair \
 
 ---
 
-## 8. Six Zero-Collision Upstream `ScrollPrize/villa` Surgical Patches
+## 8. Nine Zero-Collision Upstream `ScrollPrize/villa` Surgical Patches
 
-All six patches apply cleanly to `ScrollPrize/villa` `HEAD` — both individually and combined simultaneously (`git apply --check` zero-conflict verified) — with zero CMake or dependency changes, zero CUDA regressions, and zero overlap with any open upstream PR:
+All nine patches apply cleanly to `ScrollPrize/villa` `HEAD` — both individually and combined simultaneously (`git apply --check` zero-conflict verified) — with zero CMake or dependency changes, zero CUDA regressions, and zero overlap with any open upstream PR:
 
 ### PR #1 (`ScrollPrize/villa#3167`) — VC3D `InpaintSurface.cpp` Correctness & Safety Fixes ([`upstream_pr/`](upstream_pr/))
 - Live PR: https://github.com/ScrollPrize/villa/pull/3167 (independently verified & recommended for merge by `@villa-review`).
@@ -255,6 +280,21 @@ All six patches apply cleanly to `ScrollPrize/villa` `HEAD` — both individuall
   - Large-kernel `uint8` `k = 9` (lazy Perreault–Hébert): **`1.4–3.5×`** (`633.8 -> 182.1 ms`); small-kernel `uint8/palette k = 5, 7` keeps upstream's `1 KB` L1 incremental histogram (zero regression).
 - [`test_pr6_median_filter.cpp`](upstream_pr_6/test_pr6_median_filter.cpp): **796 / 796** adversarial 2D/3D cases passing (`0-ULP memcmp == 0`) under `-O3` and `-ffp-contract=off`, **318 / 318** ASan + UBSan PASS (`test_opt_san.cpp`), and **0 C++23 warnings** in `median.hpp` & `palette.hpp`.
 - [`PR_DESCRIPTION.md`](upstream_pr_6/PR_DESCRIPTION.md): Ready-to-review upstream PR write-up.
+
+### PR #7 (Fork Branch Ready) — `lasagna`: Fix `#3069` `uint8` `~mask` Saturating External EDT ([`upstream_pr_7/`](upstream_pr_7/))
+- Fork branch ready to open: https://github.com/ScrollPrize/villa/compare/main...bianhai-111:villa:fix/lasagna-pred-dt-uint8-mask
+- [`fix_lasagna_pred_dt_uint8_mask.patch`](upstream_pr_7/fix_lasagna_pred_dt_uint8_mask.patch): Fixes `ScrollPrize/villa#3069` in `lasagna/preprocess_cos_omezarr.py` where `uint8` bitwise `~m_gpu` mapped `0 -> 255` and `1 -> 254` (all nonzero), freezing external EDT at constant `80` across `96.9%` of voxels; stores shared-memory mask as `bool_` and adds CPU regression test `PredDtSlabEncodingTests` (`0.58 s`, bit-exact vs 2D reference).
+- [`PR_DRAFT.md`](upstream_pr_7/PR_DRAFT.md): Ready-to-review upstream PR write-up.
+
+### PR #8 (Fork Branch Ready) — `spiral-fitting`: Fix `#3174` Track Exclusion Gap Bridging & Stale Arclengths ([`upstream_pr_8/`](upstream_pr_8/))
+- Fork branch ready to open: https://github.com/ScrollPrize/villa/compare/main...bianhai-111:villa:fix/spiral-fitting-track-exclusion-split
+- [`fix_spiral_fitting_track_exclusion_split.patch`](upstream_pr_8/fix_spiral_fitting_track_exclusion_split.patch): Fixes `ScrollPrize/villa#3174` in `spiral-fitting/{tracks.py,track_graph.py}` where `track_exclusion_radius > 0` silently stitched disconnected prefixes/suffixes across excluded anchor spheres, kept orphan 2-point chords, and retained pre-clip arclengths; replaces with $O(N)$ vectorized contiguous-run splitting, CSR crossing remapping, and `TrackExclusionSplittingTests` (`0.08 s`).
+- [`PR_DRAFT.md`](upstream_pr_8/PR_DRAFT.md): Ready-to-review upstream PR write-up.
+
+### PR #9 (Fork Branch Ready) — `vc_reader`: `3–59×` Pure-1T Bit-Exact `Defocus` via Z-Folded 1D/2D SAT ([`upstream_pr_9/`](upstream_pr_9/))
+- Fork branch ready to open: https://github.com/ScrollPrize/villa/compare/main...bianhai-111:villa:perf/vc-reader-fast-defocus
+- [`perf_vc_reader_fast_defocus.patch`](upstream_pr_9/perf_vc_reader_fast_defocus.patch): Single-file patch for `vc_reader/src/cpp/transforms/cpu/defocus.hpp` (GPU `VCR_HD` `DefocusKernel` untouched) using Z-symmetry folding + hybrid L2-resident 1D/2D SAT with strict `NaN`/`Inf` row fallback — **`3.1–59.7×`** on 3D `128³` CT `float32` (`r=12.0`: `4.7–5.6 s -> 94–110 ms`) and **`3.2–43.0×`** on 2D `512²` (`max_rel = 0.00e+00`, `190/190` correctness + `168/168` ASan/UBSan clean, C++23 `-Werror` zero warnings).
+- [`test_pr9_defocus.cpp`](upstream_pr_9/test_pr9_defocus.cpp) & [`PR_DRAFT.md`](upstream_pr_9/PR_DRAFT.md): Differential oracle + ASan/UBSan harness and upstream PR write-up.
 
 ---
 

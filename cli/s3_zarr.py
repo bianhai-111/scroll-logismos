@@ -9,29 +9,60 @@ from __future__ import annotations
 
 import gzip
 import json
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 import zlib
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+try:
+    import urllib3
+except ImportError:
+    urllib3 = None
+
 S3_BASE = "https://vesuvius-challenge-open-data.s3.us-east-1.amazonaws.com"
 S3_NS = {"s": "http://s3.amazonaws.com/doc/2006-03-01/"}
+_USER_AGENT = "ScrollLOGISMOS/2.1 (+open-source-research)"
+
+_HTTP_POOL = (
+    urllib3.PoolManager(
+        num_pools=8,
+        maxsize=32,
+        headers={"User-Agent": _USER_AGENT, "Connection": "keep-alive"},
+        retries=False,
+    )
+    if urllib3 is not None
+    else None
+)
 
 
 def _http_get(url: str, timeout: int = 25, retries: int = 3) -> bytes:
     last_err: Exception | None = None
     for attempt in range(1, retries + 1):
         try:
+            if _HTTP_POOL is not None:
+                resp = _HTTP_POOL.request(
+                    "GET",
+                    url,
+                    timeout=urllib3.Timeout(connect=10.0, read=float(timeout)),
+                    preload_content=True,
+                )
+                if resp.status == 200:
+                    return resp.data
+                if resp.status == 404:
+                    raise urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+                raise urllib.error.HTTPError(url, resp.status, f"HTTP {resp.status}", {}, None)
             req = urllib.request.Request(
                 url,
-                headers={"User-Agent": "ScrollLOGISMOS/2.0 (+open-source-research)"},
+                headers={"User-Agent": _USER_AGENT},
             )
             with urllib.request.urlopen(req, timeout=timeout) as resp:
                 return resp.read()
@@ -41,7 +72,7 @@ def _http_get(url: str, timeout: int = 25, retries: int = 3) -> bytes:
             last_err = e
         except Exception as e:
             last_err = e
-        time.sleep(0.8 * attempt)
+        time.sleep(0.5 * attempt)
     raise RuntimeError(f"HTTP GET failed after {retries} attempts for {url}: {last_err}")
 
 
@@ -103,10 +134,13 @@ def fetch_tifxyz(prefix: str, out_dir: Path, max_mb: float = 120.0) -> dict[str,
 class RemoteZarrReader:
     """Zero-credential OME-Zarr v2 chunk reader over HTTPS with optional local disk cache."""
 
-    def __init__(self, volume_prefix: str, level: int = 0, cache_dir: Path | None = None):
+    def __init__(self, volume_prefix: str, level: int = 0, cache_dir: Path | None = None, max_ram_chunks: int = 256):
         self.volume_prefix = volume_prefix.strip("/")
         self.level = int(level)
         self.cache_dir = cache_dir
+        self._max_ram_chunks = int(max_ram_chunks)
+        self._ram_cache: OrderedDict[tuple[int, int, int], np.ndarray] = OrderedDict()
+        self._ram_lock = threading.Lock()
         meta_key = f"{self.volume_prefix}/{self.level}/.zarray"
         self.meta = json.loads(_http_get(f"{S3_BASE}/{urllib.parse.quote(meta_key)}").decode("utf-8"))
         self.shape = tuple(int(x) for x in self.meta["shape"])
@@ -137,12 +171,20 @@ class RemoteZarrReader:
         return np.frombuffer(buf, dtype=self.dtype).reshape(self.chunks)
 
     def read_chunk(self, cz: int, cy: int, cx: int) -> np.ndarray:
+        key_tuple = (cz, cy, cx)
+        with self._ram_lock:
+            cached = self._ram_cache.get(key_tuple)
+            if cached is not None:
+                self._ram_cache.move_to_end(key_tuple)
+                self.chunk_cache_hits += 1
+                return cached
         cache_path = None
         if self.cache_dir is not None:
             cache_path = self.cache_dir / f"L{self.level}_{cz}_{cy}_{cx}.raw"
             if cache_path.exists():
                 self.chunk_cache_hits += 1
-                return np.frombuffer(cache_path.read_bytes(), dtype=self.dtype).reshape(self.chunks)
+                arr = np.frombuffer(cache_path.read_bytes(), dtype=self.dtype).reshape(self.chunks)
+                return arr
         chunk_name = self.dim_sep.join((str(cz), str(cy), str(cx)))
         key = f"{self.volume_prefix}/{self.level}/{chunk_name}"
         try:
@@ -153,11 +195,28 @@ class RemoteZarrReader:
                 arr = np.full(self.chunks, self.fill_value, dtype=self.dtype)
             else:
                 raise
-        self.chunk_fetches += 1
+        with self._ram_lock:
+            self.chunk_fetches += 1
+            if cache_path is None and self._max_ram_chunks > 0:
+                self._ram_cache[key_tuple] = arr
+                self._ram_cache.move_to_end(key_tuple)
+                while len(self._ram_cache) > self._max_ram_chunks:
+                    self._ram_cache.popitem(last=False)
         if cache_path is not None:
             cache_path.parent.mkdir(parents=True, exist_ok=True)
             cache_path.write_bytes(arr.tobytes())
         return arr
+
+    def prefetch_chunks(self, coords: list[tuple[int, int, int]], max_workers: int = 12) -> dict[tuple[int, int, int], np.ndarray]:
+        if not coords:
+            return {}
+        uniq = list(dict.fromkeys(coords))
+        workers = min(max_workers, max(1, len(uniq)))
+        if workers == 1:
+            return {c: self.read_chunk(*c) for c in uniq}
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            fetched = list(pool.map(lambda c: (c, self.read_chunk(*c)), uniq))
+        return dict(fetched)
 
     def read_roi(self, z0: int, z1: int, y0: int, y1: int, x0: int, x1: int, max_chunks: int = 32) -> np.ndarray:
         Z, Y, X = self.shape
@@ -179,11 +238,10 @@ class RemoteZarrReader:
             )
 
         coords = [(cz, cy, cx) for cz in cz_range for cy in cy_range for cx in cx_range]
-        with ThreadPoolExecutor(max_workers=min(6, max(1, len(coords)))) as pool:
-            fetched = list(pool.map(lambda c: (c, self.read_chunk(*c)), coords))
+        fetched_map = self.prefetch_chunks(coords, max_workers=12)
 
         out = np.full((z1 - z0, y1 - y0, x1 - x0), self.fill_value, dtype=self.dtype)
-        for (cz, cy, cx), chunk in fetched:
+        for (cz, cy, cx), chunk in fetched_map.items():
             gz0, gy0, gx0 = cz * cz_sz, cy * cy_sz, cx * cx_sz
             iz0, iz1 = max(z0, gz0), min(z1, gz0 + cz_sz)
             iy0, iy1 = max(y0, gy0), min(y1, gy0 + cy_sz)

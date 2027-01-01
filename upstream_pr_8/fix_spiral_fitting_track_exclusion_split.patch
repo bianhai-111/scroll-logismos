@@ -1,0 +1,315 @@
+From 926056024d63f13cb6cca6d81c281fb35bca5882 Mon Sep 17 00:00:00 2001
+From: bianhai-111 <266499297+bianhai-111@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 20:06:24 +0800
+Subject: [PATCH] spiral-fitting: split tracks into contiguous runs on anchor
+ exclusion and recompute arclengths
+
+---
+ spiral-fitting/tests/test_vram_reductions.py | 69 ++++++++++++++
+ spiral-fitting/track_graph.py                | 40 ++++++--
+ spiral-fitting/tracks.py                     | 98 ++++++++++++++------
+ 3 files changed, 173 insertions(+), 34 deletions(-)
+
+diff --git a/spiral-fitting/tests/test_vram_reductions.py b/spiral-fitting/tests/test_vram_reductions.py
+index e21e30f..96f052c 100644
+--- a/spiral-fitting/tests/test_vram_reductions.py
++++ b/spiral-fitting/tests/test_vram_reductions.py
+@@ -1109,5 +1109,74 @@ class CheckpointLoadingTests(unittest.TestCase):
+             self.assertEqual(loaded['cfg']['value'], 3)
+ 
+ 
++class TrackExclusionSplittingTests(unittest.TestCase):
++    def test_interior_exclusion_splits_tracks_without_gap_bridging_and_recomputes_arclengths(self):
++        from tracks import _build_resampled_track_bundle
++
++        # Track 0 runs x=0..40 (step 2); anchor at (10,10,20) with radius 7 carves x in [14..26],
++        # leaving prefix x=0..12 (7 pts, len=12) and suffix x=28..40 (7 pts, len=12).
++        track0 = np.stack([
++            np.full(21, 10.0),
++            np.full(21, 10.0),
++            np.arange(0, 42, 2, dtype=np.float32),
++        ], axis=1).astype(np.float32)
++        # Track 1 has two isolated singletons (x=12 and x=28) separated by excluded points:
++        # must be dropped completely rather than glued into a fake 2-point bridge.
++        track1 = np.array([
++            [10.0, 10.0, 12.0],
++            [10.0, 10.0, 20.0],
++            [10.0, 10.0, 28.0],
++        ], dtype=np.float32)
++        # Track 2 crosses Track 0's prefix at (10,10,6); Track 3 crosses Track 0's suffix at (10,10,34).
++        track2 = np.stack([
++            np.full(11, 10.0),
++            np.arange(0, 22, 2, dtype=np.float32),
++            np.full(11, 6.0),
++        ], axis=1).astype(np.float32)
++        track3 = np.stack([
++            np.full(11, 10.0),
++            np.arange(0, 22, 2, dtype=np.float32),
++            np.full(11, 34.0),
++        ], axis=1).astype(np.float32)
++
++        tracks = [track0, track1, track2, track3]
++        families = ['horizontal', 'horizontal', 'vertical', 'vertical']
++        anchor = np.array([[10.0, 10.0, 20.0]], dtype=np.float64)
++        csr = _build_crossing_partner_csr(tracks, families)
++
++        prepared = prepare_main_phase_tracks(
++            tracks, anchor, exclusion_radius=7.0, device='cpu',
++            sampling_config={
++                'track_length_bin_weights': None,
++                'track_max_tortuosity': None,
++                'track_crossing_precompute_max': 4,
++                'track_max_track_crossing_per_step': 2,
++            },
++            track_families=families,
++            track_source_ids=csr['source_ids'],
++            track_graph=TrackGraph(csr),
++        )
++
++        # Track 0 splits into 2 runs (lengths 7, 7); Track 1 dropped; Track 2 & 3 intact (lengths 11, 11).
++        self.assertEqual(prepared['lengths'].tolist(), [7, 7, 11, 11])
++        np.testing.assert_allclose(
++            prepared['arclengths_cpu'], [12.0, 12.0, 20.0, 20.0], atol=1e-5)
++
++        # Resampling must NEVER place interpolated points inside the excluded radius-7 sphere.
++        resampled = _build_resampled_track_bundle(prepared, min_spacing=1.5, max_spacing=2.5)
++        pts = resampled['flat_zyx_cpu'].numpy()
++        dists = np.linalg.norm(pts - anchor[0], axis=1)
++        self.assertGreater(float(dists.min()), 7.0)
++
++        # Both crossings on Track 0's prefix (row 0 <-> row 2) and suffix (row 1 <-> row 3) survive!
++        if 'crossing_index_stats' in prepared:
++            self.assertEqual(int(prepared['crossing_index_stats']['directed_crossings']), 4)
++        else:
++            c = prepared['crossing_csr']
++            self.assertEqual(len(c['partners']), 4)
++            self.assertEqual(c['offsets'].tolist(), [0, 1, 2, 3, 4])
++            self.assertEqual(c['partners'].tolist(), [2, 3, 0, 1])
++
++
+ if __name__ == '__main__':
+     unittest.main()
+diff --git a/spiral-fitting/track_graph.py b/spiral-fitting/track_graph.py
+index a20c004..94561df 100644
+--- a/spiral-fitting/track_graph.py
++++ b/spiral-fitting/track_graph.py
+@@ -419,12 +419,15 @@ class TrackGraph:
+ 
+     def clipped_csr(
+             self, selected_source_ids, input_offsets, surviving_rows,
+-            old_point_to_new, output_offsets):
++            old_point_to_new, output_offsets,
++            old_point_to_output_row=None):
+         """Restrict crossings and remap their endpoints after point clipping.
+ 
+         ``old_point_to_new`` maps the selected tracks' original packed point
+         rows to their rows in the compacted output, with ``-1`` for excluded
+         points. ``surviving_rows`` maps compacted tracks back to selected rows.
++        When a track splits into multiple contiguous runs, ``old_point_to_output_row``
++        maps each original packed point to its compacted output track index.
+         """
+         input_offsets = np.asarray(input_offsets, dtype=np.int64)
+         surviving_rows = np.asarray(surviving_rows, dtype=np.int64)
+@@ -440,16 +443,15 @@ class TrackGraph:
+             raise ValueError("output offsets are not parallel to surviving tracks")
+         if old_point_to_new.shape != (int(input_offsets[-1]),):
+             raise ValueError("point remap does not cover the selected tracks")
++        if old_point_to_output_row is not None:
++            old_point_to_output_row = np.asarray(old_point_to_output_row)
++            if old_point_to_output_row.dtype.kind != "i":
++                raise ValueError("point-to-row remap must have an integer dtype")
++            if old_point_to_output_row.shape != (int(input_offsets[-1]),):
++                raise ValueError("point-to-row remap does not cover the selected tracks")
+ 
+         _, rows, partners, records = self._selected_records(
+             selected_source_ids)
+-        selected_to_output = np.full(
+-            len(selected_source_ids), -1, dtype=np.int32)
+-        selected_to_output[surviving_rows] = np.arange(
+-            len(surviving_rows), dtype=np.int32)
+-        output_rows = selected_to_output[rows]
+-        output_partners = selected_to_output[partners]
+-
+         old_self_points = (
+             input_offsets[rows] + self.self_local[records])
+         old_partner_points = (
+@@ -458,6 +460,21 @@ class TrackGraph:
+             (old_self_points < input_offsets[rows + 1])
+             & (old_partner_points < input_offsets[partners + 1])
+         )
++        if old_point_to_output_row is not None:
++            output_rows = np.full(len(records), -1, dtype=np.int32)
++            output_partners = np.full(len(records), -1, dtype=np.int32)
++            output_rows[valid_bounds] = old_point_to_output_row[
++                old_self_points[valid_bounds]]
++            output_partners[valid_bounds] = old_point_to_output_row[
++                old_partner_points[valid_bounds]]
++        else:
++            selected_to_output = np.full(
++                len(selected_source_ids), -1, dtype=np.int32)
++            selected_to_output[surviving_rows] = np.arange(
++                len(surviving_rows), dtype=np.int32)
++            output_rows = selected_to_output[rows]
++            output_partners = selected_to_output[partners]
++
+         mapped_self = np.full(len(records), -1, dtype=np.int64)
+         mapped_partner = np.full(len(records), -1, dtype=np.int64)
+         mapped_self[valid_bounds] = old_point_to_new[
+@@ -479,6 +496,13 @@ class TrackGraph:
+             mapped_self[keep] - output_offsets[output_rows])
+         new_partner_local = (
+             mapped_partner[keep] - output_offsets[output_partners])
++        if old_point_to_output_row is not None and len(output_rows) > 1:
++            order = np.argsort(output_rows, kind="stable")
++            output_rows = output_rows[order]
++            output_partners = output_partners[order]
++            records = records[order]
++            new_self_local = new_self_local[order]
++            new_partner_local = new_partner_local[order]
+         return self._encode_csr(
+             selected_source_ids[surviving_rows],
+             output_rows,
+diff --git a/spiral-fitting/tracks.py b/spiral-fitting/tracks.py
+index c88c9cd..e551101 100644
+--- a/spiral-fitting/tracks.py
++++ b/spiral-fitting/tracks.py
+@@ -2092,7 +2092,7 @@ def prepare_main_phase_tracks(
+ 
+     def finish_prepared(
+             flat_zyx_np, lengths_new, surviving_indices,
+-            crossing_csr_override=None):
++            crossing_csr_override=None, arclengths_override=None):
+         offsets_new = np.empty(len(lengths_new) + 1, dtype=np.int64)
+         offsets_new[0] = 0
+         np.cumsum(lengths_new, out=offsets_new[1:])
+@@ -2106,7 +2106,9 @@ def prepare_main_phase_tracks(
+             'device': torch.device(device),
+             'staging': None,
+             'resampled_cache': {},
+-            'arclengths_cpu': arclengths[surviving_indices],
++            'arclengths_cpu': (
++                arclengths_override if arclengths_override is not None
++                else arclengths[surviving_indices]),
+             'length_bin_weights': None,
+             'active_max_crossings': 0,
+             'crossing_precompute_max': (
+@@ -2237,48 +2239,92 @@ def prepare_main_phase_tracks(
+     keep_np = _track_points_far_from_anchors_mask(
+         flat_zyx_np, anchor_tree, exclusion_radius, progress=progress)
+     num_tracks_orig = len(working_tracks)
+-    # Points are already grouped by track.  Segment reduction replaces the old
+-    # int64 track-id-per-point array (7.3 GiB for the 2um store).
+-    new_lengths = np.add.reduceat(
+-        keep_np, input_offsets[:-1], dtype=np.int64)
+-    surviving = np.where(new_lengths >= 2)[0]
+-    print(f'kept {len(surviving)} / {len(working_tracks)} tracks')
+-    if len(surviving) == 0:
++    n_points = len(flat_zyx_np)
++    if n_points == 0 or not np.any(keep_np):
++        print(f'kept 0 / {num_tracks_orig} tracks')
+         return None
+-    # Drop the residual 0/1-point tracks without constructing IDs or sorting:
+-    # stable boolean compaction preserves both track and local-point order.
+-    surviving_points = np.repeat(
+-        new_lengths >= 2, np.diff(input_offsets))
+-    keep_np &= surviving_points
+-    del surviving_points
+-    lengths_new = new_lengths[surviving].astype(np.int64)
+-    compact_zyx_np = flat_zyx_np[keep_np]
++    # Split each track at excluded points into contiguous kept runs (length >= 2)
++    # rather than stitching disconnected prefixes/suffixes across excluded gaps.
++    orig_lengths = np.diff(input_offsets)
++    is_track_start = np.zeros(n_points, dtype=bool)
++    is_track_start[input_offsets[:-1][orig_lengths > 0]] = True
++
++    prev_kept = np.empty(n_points, dtype=bool)
++    prev_kept[0] = False
++    prev_kept[1:] = keep_np[:-1]
++    run_start_mask = keep_np & (~prev_kept | is_track_start)
++
++    next_kept = np.empty(n_points, dtype=bool)
++    next_kept[:-1] = keep_np[1:]
++    next_kept[-1] = False
++    next_is_start = np.empty(n_points, dtype=bool)
++    next_is_start[:-1] = is_track_start[1:]
++    next_is_start[-1] = True
++    run_end_mask = keep_np & (~next_kept | next_is_start)
++
++    run_starts = np.flatnonzero(run_start_mask)
++    run_ends = np.flatnonzero(run_end_mask) + 1
++    run_lengths = run_ends - run_starts
++    valid_runs = run_lengths >= 2
++    if not np.any(valid_runs):
++        print(f'kept 0 / {num_tracks_orig} tracks')
++        return None
++
++    valid_starts = run_starts[valid_runs]
++    lengths_new = run_lengths[valid_runs].astype(np.int64)
++    surviving = (
++        np.searchsorted(input_offsets, valid_starts, side='right') - 1
++    ).astype(np.int64)
++    print(f'kept {len(surviving)} / {num_tracks_orig} tracks')
++
++    run_id_per_point = np.cumsum(run_start_mask, dtype=np.int32) - np.int32(1)
++    valid_run_to_out = np.full(len(run_starts), -1, dtype=np.int32)
++    valid_run_to_out[valid_runs] = np.arange(len(lengths_new), dtype=np.int32)
++    old_point_to_output_row = np.where(
++        keep_np,
++        valid_run_to_out[np.maximum(run_id_per_point, 0)],
++        np.int32(-1),
++    )
++    keep_final = old_point_to_output_row >= 0
++    compact_zyx_np = flat_zyx_np[keep_final]
++    output_offsets = np.empty(len(lengths_new) + 1, dtype=np.int64)
++    output_offsets[0] = 0
++    np.cumsum(lengths_new, out=output_offsets[1:])
++
++    seg_steps = np.linalg.norm(
++        np.diff(compact_zyx_np.astype(np.float64), axis=0), axis=1)
++    if len(lengths_new) > 1:
++        seg_steps[output_offsets[1:-1] - 1] = 0.0
++    cum_arc = np.empty(len(compact_zyx_np), dtype=np.float64)
++    cum_arc[0] = 0.0
++    np.cumsum(seg_steps, out=cum_arc[1:])
++    arclengths_new = cum_arc[output_offsets[1:] - 1] - cum_arc[output_offsets[:-1]]
++
+     crossing_csr_override = None
+     if track_graph is not None:
+-        if int(keep_np.sum()) >= np.iinfo(np.int32).max:
++        if int(keep_final.sum()) >= np.iinfo(np.int32).max:
+             raise ValueError(
+                 'point-clipped track output exceeds the int32 crossing limit')
+         old_point_to_new = np.cumsum(
+-            keep_np, dtype=np.int32) - np.int32(1)
+-        old_point_to_new[~keep_np] = -1
+-        output_offsets = np.empty(len(lengths_new) + 1, dtype=np.int64)
+-        output_offsets[0] = 0
+-        np.cumsum(lengths_new, out=output_offsets[1:])
++            keep_final, dtype=np.int32) - np.int32(1)
++        old_point_to_new[~keep_final] = -1
+         crossing_csr_override = track_graph.clipped_csr(
+             working_source_ids, input_offsets, surviving,
+-            old_point_to_new, output_offsets)
++            old_point_to_new, output_offsets,
++            old_point_to_output_row=old_point_to_output_row)
+         del old_point_to_new
+         print(
+             f'track crossings: remapped TrackGraph after point exclusion '
+             f'({len(crossing_csr_override["partners"])} directed crossings)')
+-    del keep_np, flat_zyx_np
++    del keep_np, keep_final, old_point_to_output_row, flat_zyx_np
+     print(
+         f'track radius loss: {len(surviving)}/{num_tracks_orig} tracks survive exclusion '
+         f'(radius {exclusion_radius:.1f}); {int(lengths_new.sum())} points retained'
+     )
+     return finish_prepared(
+         compact_zyx_np, lengths_new, surviving,
+-        crossing_csr_override=crossing_csr_override)
++        crossing_csr_override=crossing_csr_override,
++        arclengths_override=arclengths_new)
+ 
+ 
+ def _attach_device_resident_points(bundle, device):
+-- 
+2.50.1 (Apple Git-155)
+

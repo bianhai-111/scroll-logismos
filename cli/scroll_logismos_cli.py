@@ -64,7 +64,13 @@ def _load_or_stream_ct(args: argparse.Namespace, fallback_xyz: tuple[float, floa
         cx, cy, cz = [float(v) for v in args.center_xyz.split(",")]
     else:
         cx, cy, cz = fallback_xyz
-    cache_dir = Path(args.cache_dir) if getattr(args, "cache_dir", "") else (REPO_ROOT / ".zarr_cache" / Path(args.volume_prefix).name)
+    cdir_arg = getattr(args, "cache_dir", "")
+    if cdir_arg and str(cdir_arg).lower() == "none":
+        cache_dir = None
+    elif cdir_arg:
+        cache_dir = Path(cdir_arg)
+    else:
+        cache_dir = REPO_ROOT / ".zarr_cache" / Path(args.volume_prefix).name
     reader = RemoteZarrReader(args.volume_prefix, level=getattr(args, "level", 0), cache_dir=cache_dir)
     oz = max(0, int(round(cz)) - args.dz)
     oy = max(0, int(round(cy)) - args.dxy)
@@ -163,7 +169,7 @@ def _cosine_window_1d(length: int, fade_lo: int, fade_hi: int) -> np.ndarray:
     return np.maximum(w, 1e-4)
 
 
-def cmd_tile_snap(args: argparse.Namespace) -> int:
+def cmd_tile_snap(args: argparse.Namespace, shared_reader: RemoteZarrReader | None = None) -> int:
     """Overlap-add streaming tiled whole-surface CT refinement with raised-cosine feathering."""
     engine = Path(args.bin) if args.bin else default_binary()
     mesh_dir = Path(args.mesh)
@@ -223,8 +229,16 @@ def cmd_tile_snap(args: argparse.Namespace) -> int:
     r_tiles = _tile_starts(r0, r1, tr_sz, step_r)
     c_tiles = _tile_starts(c0, c1, tc_sz, step_c)
 
-    cache_dir = Path(args.cache_dir) if args.cache_dir else (REPO_ROOT / ".zarr_cache" / Path(args.volume_prefix).name)
-    reader = RemoteZarrReader(args.volume_prefix, level=args.level, cache_dir=cache_dir)
+    if shared_reader is not None:
+        reader = shared_reader
+    else:
+        if args.cache_dir and str(args.cache_dir).lower() == "none":
+            cache_dir = None
+        elif args.cache_dir:
+            cache_dir = Path(args.cache_dir)
+        else:
+            cache_dir = REPO_ROOT / ".zarr_cache" / Path(args.volume_prefix).name
+        reader = RemoteZarrReader(args.volume_prefix, level=args.level, cache_dir=cache_dir)
 
     mesh_in = np.stack([x, y, z], axis=0).astype(np.float32)
     cpp_extra_flags: list[str] = []
@@ -594,9 +608,17 @@ def cmd_winding_audit(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_fetch_ct(args: argparse.Namespace) -> int:
-    cache_dir = Path(args.cache_dir) if args.cache_dir else (REPO_ROOT / ".zarr_cache" / Path(args.volume_prefix).name)
-    reader = RemoteZarrReader(args.volume_prefix, level=args.level, cache_dir=cache_dir)
+def cmd_fetch_ct(args: argparse.Namespace, shared_reader: RemoteZarrReader | None = None) -> int:
+    if shared_reader is not None:
+        reader = shared_reader
+    else:
+        if args.cache_dir and str(args.cache_dir).lower() == "none":
+            cache_dir = None
+        elif args.cache_dir:
+            cache_dir = Path(args.cache_dir)
+        else:
+            cache_dir = REPO_ROOT / ".zarr_cache" / Path(args.volume_prefix).name
+        reader = RemoteZarrReader(args.volume_prefix, level=args.level, cache_dir=cache_dir)
     z0, z1 = max(0, args.z - args.dz), min(reader.shape[0], args.z + args.dz)
     y0, y1 = max(0, args.y - args.dxy), min(reader.shape[1], args.y + args.dxy)
     x0, x1 = max(0, args.x - args.dxy), min(reader.shape[2], args.x + args.dxy)
