@@ -1,14 +1,15 @@
-# ScrollLOGISMOS v3.0
+# ScrollLOGISMOS v3.1
 
-**Pure-Physics C++17 Multi-Sheet Surface Refinement Validated Across 10 Strictly Zero-Leakage Ancient Scrolls (`-56.8%` Frozen Reader V5 AutoFocus `|dz|`, `-95.2%` Severe Drift, `+97.9%` CT Contrast, Wilcoxon `p=0.0020`, `$0` GPU), Overlap-Add Tiled S3 Steep Crinkle-Tracking, Global Z3 Winding Audit & Nine Zero-Collision Upstream `ScrollPrize/villa` PRs (`InpaintSurface`, `#3069`, `#3174`, & `vc_reader` `3–77×` Bit-Exact Speedups)**
+**Pure-Physics C++17 Multi-Sheet Surface Refinement Validated at 30.86M-Pixel Production Scale Across 5 Never-Seen Scrolls (`-99.0%` Severe Drift, `5/5` Frozen Reader V5 4-Pass TTA SNR Wins `+10–28%`) & 10 Strictly Zero-Leakage Ancient Scrolls (`-56.8%` `|dz|`, `-95.2%` Severe Drift, `+97.9%` CT Contrast, Wilcoxon `p=0.0020`, `$0` GPU), Overlap-Add Tiled S3 Steep Crinkle-Tracking, Global Z3 Winding Audit & Nine Zero-Collision Upstream `ScrollPrize/villa` PRs (`InpaintSurface`, `#3069`, `#3174`, & `vc_reader` `3–77×` Bit-Exact Speedups)**
 
 [![C++17 Zero-Dep](https://img.shields.io/badge/C%2B%2B17-Zero%20External%20Deps-blue)](#7-quickstart)
 [![CPU Only](https://img.shields.io/badge/Hardware-CPU%20Only%20(16GB%20RAM)-brightgreen)](#5-performance--207m-cell-production-stress-test)
 [![Zero Hallucination](https://img.shields.io/badge/Ink%20Policy-100%25%20Physical%20CT%20Only-orange)](#6-architecture)
-[![10 Scrolls Zero-Leakage](https://img.shields.io/badge/Zero--Leakage-10%20Scrolls%20%7C%20p%3D0.0020-purple)](#0-ten-scroll-strictly-zero-leakage-dual-model-benchmark-issue-3229-compliant)
+[![30.86M px Production](https://img.shields.io/badge/Production-30.86M%20px%20%7C%20-99.0%25%20Drift-teal)](#0a-3086m-pixel-production-multi-column-recovery-5-never-seen-scrolls-v31)
+[![10 Scrolls Zero-Leakage](https://img.shields.io/badge/Zero--Leakage-10%20Scrolls%20%7C%20p%3D0.0020-purple)](#0b-ten-scroll-strictly-zero-leakage-dual-model-benchmark-issue-3229-compliant)
 [![License: MIT](https://img.shields.io/badge/License-MIT-lightgrey)](LICENSE)
 
-`ScrollLOGISMOS v3.0` is a drop-in, CPU-only C++17 + Python toolkit built directly for **Volume Cartographer 3D (VC3D)** `.tifxyz` surfaces and `ScrollPrize/villa`. It addresses four recurring segmentation bottlenecks across Herculaneum scrolls (`2.40 µm` to `9.37 µm`, `53 keV` to `116 keV`) without ever inventing or hallucinating ink pixels:
+`ScrollLOGISMOS v3.1` is a drop-in, CPU-only C++17 + Python toolkit built directly for **Volume Cartographer 3D (VC3D)** `.tifxyz` surfaces and `ScrollPrize/villa`. It addresses four recurring segmentation bottlenecks across Herculaneum scrolls (`2.40 µm` to `9.37 µm`, `53 keV` to `116 keV`) without ever inventing or hallucinating ink pixels:
 
 1. **CT-Guided Curved Bridging & Recto Locking (`recto-snap`)**: Repairs wide missing stripes (including 180° curved U-turns), fold tears, sheet-jumps, and off-recto depth wobble using exact bilinear-blended Coons / inextensible $C^1$ Hermite bridging + exact **Wu & Chen (2002) / Li-Wu-Chen-Sonka (TPAMI 2006) Minimum-Closure Dinic $s\text{-}t$ Min-Cut** with an **$O(L)$ Directional Air-Valley Wrap-Jump Barrier** on percentile-adaptive synchrotron CT volumes (`53 keV` to `116 keV`, Paganin, raw zero-Paganin `pag0`, ultra-high-res `2.403 µm`, and Dec 2026 `vctomo-pag80`).
 2. **Overlap-Add Streaming Tiled Whole-Surface & Steep Crinkle-Tracking Refinement (`tile-snap --upsample 2/4 --crinkle --passes 2`)**: Streams OME-Zarr chunks directly from anonymous AWS S3 over HTTP Keep-Alive (`urllib3.PoolManager`, `--cache-dir none` pure in-memory LRU, `0` bytes SSD footprint, up to `4.4 MB/s`) with raised-cosine tile feathering (`0` tile seams, `0` boundary jumps), collapsing independent neural autofocus error `|dz|` by `-56.8%` across 10 strictly held-out scrolls!
@@ -26,7 +27,28 @@
 
 ---
 
-## 0. Ten-Scroll Strictly Zero-Leakage Dual-Model Benchmark (Issue `#3229` Compliant)
+## 0A. 30.86M-Pixel Production Multi-Column Recovery (5 Never-Seen Scrolls, `v3.1`)
+
+To verify that pure-physics `ScrollLOGISMOS` scales cleanly from diagnostic crops to **full multi-column production unwraps (`1900×3440` & `1900×2480`, `30,856,000` pixels total)** without drifting or breaking across wide crinkle fields, we refined **5 never-seen Herculaneum scrolls** (`5/5` never seen by `Reader V5`; `4/5` never seen by `Reader V4` or `V5`) using pure-physics C++17 (`tile-snap --upsample 2 --crinkle --passes 2`, `0` ML weights) and evaluated every pixel with frozen MIT `Reader V4` and **4-pass TTA frozen `Reader V5`**:
+
+| Production Strip (`30.86M px` Total) | Unseen Status | Size (px) | CT Contrast (`z=0`) | AirVoid% | Lock@1v% | V5 4-Pass TTA `|dz|` | Severe `>2v` Drift | V5 4-Pass Ink SNR |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`PHerc0306B w074`** *(First Letters)* | Never-Seen V4 & V5 | `1900×3440` | `26.46 → 45.02` (**+70.1%**) | `21.05% → 6.38%` | `20.49% → 37.46%` | `1.303 → 0.388` (**-70.2%**) | **`21.85% → 0.00%`** | `25.31 → 29.24` (**+15.5%**) |
+| **`PHerc0172 w074`** *(Scroll 5, 53 keV)* | Never-Seen V5 | `1900×3440` | `28.18 → 51.41` (**+82.5%**) | `25.60% → 11.76%` | `16.66% → 34.85%` | `1.770 → 0.493` (**-72.2%**) | **`39.71% → 0.65%`** | `7.10 → 9.09` (**+28.0%**) |
+| **`PHerc1447 w058`** *(116 keV)* | Never-Seen V4 & V5 | `1900×3440` | `26.47 → 48.91` (**+84.8%**) | `18.07% → 4.07%` | `20.65% → 44.91%` | `1.683 → 0.484` (**-71.2%**) | **`34.81% → 0.08%`** | `14.05 → 17.62` (**+25.4%**) |
+| **`PHerc0343 w047`** *(116 keV)* | Never-Seen V4 & V5 | `1900×3440` | `15.84 → 26.97` (**+70.2%**) | `20.54% → 20.52%` | `14.21% → 25.51%` | `1.336 → 0.530` (**-60.4%**) | **`24.58% → 0.57%`** | `31.70 → 34.90` (**+10.1%**) |
+| **`PHerc0800 auto`** *(116 keV)* | Never-Seen V4 & V5 | `1900×2480` | `9.73 → 17.01` (**+74.9%**) | `36.99% → 37.03%` | `10.75% → 21.54%` | `0.921 → 0.435` (**-52.8%**) | **`11.34% → 0.07%`** | `43.43 → 53.49` (**+23.2%**) |
+| **5-Scroll Mean (`5/5` Unanimous)** | **`5/5` Never-Seen V5** | **`30.86M px`** | **`21.34 → 37.86` (+76.5%)** | `24.45% → 15.95%` | **`16.55% → 32.85%` (+97.9%)** | **`1.403 → 0.466` (-65.4%)** | **`26.46% → 0.27%` (-99.0%)** | **`24.32 → 28.87` (+20.4%)** |
+
+- **Key production takeaway**: Across `30.86M` unwrapped pixels, severe off-sheet drift (`|dz| > 2.0 vox`) drops **`-99.0%` (`26.46% → 0.27%`)**, in-focus surface (`|dz| <= 1.0 vox`) jumps **`45.88% → 92.55%`**, and **all `5/5` scrolls post `+10.1%` to `+28.0%` higher frozen Reader V5 4-pass TTA ink SNR** — even AFTER V5's own built-in neural autofocus runs! Full metrics and sanitized JSON: [`benchmarks/WHOLE_SCROLL_BENCHMARK_v3_1.md`](benchmarks/WHOLE_SCROLL_BENCHMARK_v3_1.md) & [`benchmarks/WHOLE_SCROLL_BENCHMARK_v3_1.json`](benchmarks/WHOLE_SCROLL_BENCHMARK_v3_1.json).
+
+![30.86M-Pixel Production Multi-Column Recovery Across 5 Never-Seen Scrolls](assets/12_a100_31mpx_5scroll_multicolumn_recovery.png)
+
+![5-Scroll Quantitative Dashboard and PHerc0343 Greek Text Proof](assets/13_a100_31mpx_5scroll_dashboard.png)
+
+---
+
+## 0B. Ten-Scroll Strictly Zero-Leakage Dual-Model Benchmark (Issue `#3229` Compliant)
 
 Directly addressing Issue `#3229` data-leakage concerns, we benchmarked pure-physics `ScrollLOGISMOS` (`tile-snap --upsample 2 --crinkle --passes 2`, `0.42–0.79 s` CPU, `0` ML weights, `$0` GPU) vs official published `.tifxyz` surfaces on **10 independent Herculaneum scrolls** (`53–116 keV`, `7.91–9.37 µm`) verified **0/99 absent** from `reader-v4.pth`'s training manifest (**`6/10` scrolls never seen by Reader V4; `7/10` scrolls never seen by Reader V5**):
 
