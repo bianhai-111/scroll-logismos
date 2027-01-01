@@ -2,6 +2,7 @@
 
 **Pure-Physics C++17 Multi-Sheet Surface Refinement Validated at 30.86M-Pixel Production Scale Across 5 Never-Seen Scrolls (`-99.0%` Severe Drift, `5/5` Frozen Reader V5 4-Pass TTA SNR Wins `+10–28%`) & 10 Strictly Zero-Leakage Ancient Scrolls (`-56.8%` `|dz|`, `-95.2%` Severe Drift, `+97.9%` CT Contrast, Wilcoxon `p=0.0020`, `$0` GPU), Overlap-Add Tiled S3 Steep Crinkle-Tracking, Global Z3 Winding Audit & Nine Zero-Collision Upstream `ScrollPrize/villa` PRs (`InpaintSurface`, `#3069`, `#3174`, & `vc_reader` `3–77×` Bit-Exact Speedups)**
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bianhai-111/scroll-logismos/blob/main/colab/ScrollLOGISMOS_1Click_Refine.ipynb)
 [![C++17 Zero-Dep](https://img.shields.io/badge/C%2B%2B17-Zero%20External%20Deps-blue)](#7-quickstart)
 [![CPU Only](https://img.shields.io/badge/Hardware-CPU%20Only%20(16GB%20RAM)-brightgreen)](#5-performance--207m-cell-production-stress-test)
 [![Zero Hallucination](https://img.shields.io/badge/Ink%20Policy-100%25%20Physical%20CT%20Only-orange)](#6-architecture)
@@ -197,7 +198,10 @@ Input: VC3D .tifxyz (x.tif, y.tif, z.tif, meta.json) + Local CT .npy OR Anonymou
 
 ## 7. Quickstart
 
-### Build & Verify (< 3 seconds, zero external C++ dependencies)
+### Zero-Install 1-Click Google Colab (Free CPU, `$0` GPU, 5 Real Scroll Presets + Download VC3D `.tifxyz.zip`)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/bianhai-111/scroll-logismos/blob/main/colab/ScrollLOGISMOS_1Click_Refine.ipynb) — Runs in `<90 s` on a free Colab CPU runtime, streams S3 chunks directly, renders side-by-side Before/After CT, and downloads a ready-to-drop-in VC3D `.tifxyz.zip`.
+
+### Build & Verify Locally (< 3 seconds, zero external C++ dependencies)
 ```bash
 make
 pip install -r requirements.txt
